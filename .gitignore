@@ -1,0 +1,12 @@
+node_modules/
+app/www/
+.wrangler/
+.dev.vars
+*.jks
+*.keystore
+*.p8
+build/
+.gradle/
+local.properties
+test/shots/
+_site/

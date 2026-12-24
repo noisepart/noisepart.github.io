@@ -1,0 +1,25 @@
+name = "choir-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [{ pattern = "api.ohsangplay.com/choir*", zone_name = "ohsangplay.com" }]
+
+[vars]
+APPLE_CLIENT_IDS = "com.ohsang.play.noisepart"
+GOOGLE_CLIENT_IDS = ""   # 웹 클라이언트 ID,iOS 클라이언트 ID
+OWNER_IDS = ""           # 신고 모음을 볼 내 계정 번호 (앱 설정 화면 아래에 나옴)
+
+[[d1_databases]]
+binding = "DB"
+database_name = "choir"
+database_id = "00000000-0000-0000-0000-000000000000"   # 배포 작업이 실제 값으로 바꿈
+migrations_dir = "migrations"
+
+# 익명 사용 기록 (리포트 사이트가 읽어 감)
+[[durable_objects.bindings]]
+name = "STATS"
+class_name = "ChoirStats"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ChoirStats"]

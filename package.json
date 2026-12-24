@@ -1,0 +1,1 @@
+{"name":"choir","private":true,"type":"module","scripts":{"build":"node app/scripts/build.mjs","sync":"npm run build && cd app && cap sync","worker":"wrangler dev -c worker/wrangler.toml --port 8787","test":"node test/run.mjs"},"devDependencies":{"esbuild":"^0.28.2","sharp":"^0.35.6","wrangler":"^4.177.0"}}

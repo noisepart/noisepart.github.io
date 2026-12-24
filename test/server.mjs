@@ -1,0 +1,53 @@
+// 서버 검사: node test/server.mjs (서버가 8787에 떠 있어야 함)
+import {verifyIdToken} from "../worker/src/auth.js";
+const API = "http://127.0.0.1:8787/choir"; let bad = 0;
+const ok = (n, v, x = "") => { if (!v) bad++; console.log(v ? "통과" : "실패", n, x); };
+const call = async (method, path, token, body) => { const r = await fetch(API + path, {method, headers:{...(token ? {authorization:"Bearer " + token} : {})}, body:body && JSON.stringify(body)}); return {s:r.status, ...(await r.json())}; };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const song = (from, n = 1) => ({v:1, title:[1,2], buildings:Array.from({length:n}, (_, i) => ({n:[[i+1,1,"cat",1,"n"]], ...(from && i < n - 1 ? {o:from, k:0} : {})})), ...(from ? {from} : {})});
+const run = Date.now();
+ok("약관 동의 없이 가입 막기", (await call("POST", "/auth/dev", null, {token:"n" + run})).code === "TERMS_REQUIRED");
+const join = async t => (await call("POST", "/auth/dev", null, {token:t + run, terms:"2026-12-24"}));
+const A = await join("a"), B = await join("b");
+ok("가입하면 낱말 이름", /^\S+ \S+ \d{3}$|^\S+( \S+)* \d{3}$/.test(A.me.name), A.me.name);
+ok("같은 사람은 같은 계정", (await join("a")).me.userId === A.me.userId);
+ok("로그인 없이 공개 막기", (await call("POST", "/entries/songs", null, {value:song()})).s === 401);
+for (const [n, v] of [["없는 이웃", {...song(), buildings:[{n:[[1,1,"dragon",1,"n"]]}]}], ["제목 밖 번호", {...song(), title:[99,0]}], ["한 박자 4음", {...song(), buildings:[{n:[1,2,3,4].map(f => [1,f,"cat",1,"n"])}]}], ["혼자 4동", song(null, 4)], ["5동", song(1, 5)]])
+  ok("잘못된 노래 막기: " + n, (await call("POST", "/entries/songs", A.token, {value:v})).code === "BAD_REQUEST");
+ok("너무 큰 자료 막기", (await call("POST", "/entries/songs", A.token, {value:"x".repeat(30000)})).code === "TOO_LARGE");
+const s1 = await call("POST", "/entries/songs", A.token, {value:{...song(), evil:"<script>"}});
+ok("공개", s1.ok && !("evil" in s1.entry.value));
+ok("2초 안에 또 올리기 막기", (await call("POST", "/entries/songs", A.token, {value:song()})).code === "RATE");
+const s2 = await call("POST", "/entries/songs", B.token, {value:song(s1.entry.id, 2)});
+ok("이어 붙이기", s2.ok);
+ok("남의 노래 지우기 막기", (await call("DELETE", "/entries/songs/" + s1.entry.id, B.token)).code === "NOT_ALLOWED");
+const rp = await call("POST", "/entries/reports", B.token, {value:{o:String(s1.entry.id), k:0}}); await wait(2100);
+const rp2 = await call("POST", "/entries/reports", B.token, {value:{o:String(s1.entry.id), k:0}});
+ok("같은 동 두 번 신고해도 한 번", rp.ok && rp2.ok && !rp2.entry);
+const rs = await call("GET", "/sync?list=reports&since=0");
+ok("신고한 사람 숨김", rs.entries.length > 0 && rs.entries.every(e => !e.userId && !e.name));
+ok("판단은 제작자만", (await call("POST", "/entries/creator:review", B.token, {value:{items:[{o:"1", k:0, d:"hide", t:1}]}})).code === "NOT_ALLOWED");
+ok("A 노래가 받은 신고 수로만 보임", (await call("GET", "/me", B.token)).reports.length === 1);
+await wait(15500);
+const last = (await call("GET", "/sync?list=songs&since=0")).rev;
+ok("계정 지우기", (await call("DELETE", "/me", A.token)).ok && (await call("GET", "/me", A.token)).s === 401);
+const d = await call("GET", `/sync?list=songs&since=${last}`);
+ok("지운 노래만 바뀐 것으로 받음", d.entries.length === 1 && d.entries[0].gone && d.entries[0].id === s1.entry.id && !JSON.stringify(d).includes(A.me.name));
+ok("서버가 새로 만들어지면 처음부터", (await call("GET", "/sync?list=songs&since=999999")).reset === true);
+// 사용 기록
+const did = "a".repeat(24), ev = (b) => fetch(API + "/api/events", {method:"POST", body:JSON.stringify(b)});
+ok("기록 받기", (await ev({did, plat:"pogl", ver:"1.0.0", ev:[{e:"open", mode:"d0"}, {e:"neighbor", k:"cat"}, {e:"neighbor", k:"cat"}, {e:"evil"}, {e:"report", k:"LOGIN_REQUIRED"}]})).status === 204);
+ok("이상한 기록 거절", (await ev({did:"x", plat:"pogl", ev:[]})).status === 400);
+ok("비밀번호 없이 기록 못 봄", (await call("GET", "/api/stats")).s === 401);
+const st = await call("GET", "/api/stats?days=7", "test"), n = (e, k = "") => st.counts.find(c => c.ev === e && c.k === k && c.plat === "pogl")?.n;
+ok("리포트 형식으로 읽기", n("open") >= 1 && n("neighbor", "cat") === 2 && n("report", "LOGIN_REQUIRED") === 1 && !st.counts.some(c => c.ev === "evil") && st.devices.length && st.retention.length);
+// 50곡 제한은 시간이 걸려 코드로만 확인. 로그인 토큰 검사
+const pair = await crypto.subtle.generateKey({name:"RSASSA-PKCS1-v1_5", modulusLength:2048, publicExponent:new Uint8Array([1,0,1]), hash:"SHA-256"}, true, ["sign","verify"]);
+const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey), e64 = b => Buffer.from(b).toString("base64url");
+const make = async (c, alg = "RS256") => { const t = e64(JSON.stringify({alg, kid:"k"})) + "." + e64(JSON.stringify({iss:"https://accounts.google.com", aud:"me", sub:"7", exp:Date.now()/1000 + 60, ...c})); return t + "." + e64(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", pair.privateKey, new TextEncoder().encode(t))); };
+const env = {GOOGLE_CLIENT_IDS:"me, ios"}, v = t => verifyIdToken("google", t, env, async () => jwk);
+ok("바른 구글 토큰", (await v(await make({})))?.sub === "7");
+ok("남의 앱 토큰 거절", !(await v(await make({aud:"other"})))); ok("끝난 토큰 거절", !(await v(await make({exp:1})))); ok("서명 방식 바꾸기 거절", !(await v(await make({}, "none"))));
+const t = (await make({})).split("."); t[1] = e64(JSON.stringify({iss:"https://accounts.google.com", aud:"me", sub:"8", exp:9e9}));
+ok("고친 토큰 거절", !(await v(t.join(".")))); ok("설정 전에는 모두 거절", !(await verifyIdToken("google", await make({}), {}, async () => jwk)));
+process.exit(bad ? 1 : 0);

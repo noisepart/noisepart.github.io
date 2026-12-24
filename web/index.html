@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ko" data-pogl-room="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title></title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/jua-korean-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="app-config.js"></script>
+<script src="native.js"></script>
+<script type="module" src="app-pogl.js"></script>
+<script type="module" src="app-ui.js"></script>
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<svg id="defs" width="0" height="0" aria-hidden="true"></svg>
+<main id="app" class="rt">
+  <svg id="bg" class="bg" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+
+  <section id="home" class="screen">
+    <header class="htitle"><h1 class="tt" id="homeTitle"></h1><span class="badge" data-save role="status"></span></header>
+    <div class="stage">
+      <div class="roof"></div>
+      <div class="bd"><div class="gr" id="homeGrid" role="img"></div></div>
+    </div>
+    <div class="gd"></div>
+    <div class="pn">
+      <button type="button" class="big" id="startBtn" data-pogl-card="start" disabled></button>
+      <div class="two">
+        <button type="button" class="big b2" id="soloBtn" disabled></button>
+        <button type="button" class="big b2" id="freshBtn" hidden></button>
+        <button type="button" class="big b2" id="joinBtn"></button>
+      </div>
+      <div class="links">
+        <button type="button" class="lk" id="newsBtn"><span class="num" hidden></span></button>
+        <button type="button" class="lk" id="reportsBtn" hidden></button>
+      </div>
+    </div>
+  </section>
+
+  <section id="make" class="screen" hidden>
+    <header class="top">
+      <button type="button" class="ib ghost" id="backBtn"></button>
+      <div class="titles"><h1 class="tt" id="makeTitle"></h1><span class="badge" data-save role="status"></span></div>
+      <div class="acts">
+        <button type="button" class="ib ghost" id="muteBtn" aria-pressed="false"></button>
+        <button type="button" class="pub" id="publishBtn"></button>
+      </div>
+    </header>
+    <div class="stage">
+      <div class="roof"></div>
+      <div class="bd"><div class="gr" id="grid" role="group"></div></div>
+    </div>
+    <nav class="signs" id="tabs"></nav>
+    <div class="signs prev" id="prevStrip" role="group" hidden></div>
+    <div class="gd"></div>
+    <div class="pn">
+      <div class="ct tools">
+        <div class="ln" id="lens" role="group"></div>
+        <button type="button" class="ib" id="undoBtn" disabled></button>
+      </div>
+      <div class="ct listen">
+        <button type="button" class="pl" id="oneBtn"></button>
+        <button type="button" class="pl alt" id="allBtn"></button>
+        <button type="button" class="clr" id="clearBtn"></button>
+      </div>
+      <div class="pk" id="picker" role="group"></div>
+    </div>
+  </section>
+
+  <section id="list" class="screen" hidden>
+    <header class="top">
+      <button type="button" class="ib ghost" id="listBack"></button>
+      <div class="titles"><h1 class="tt" id="listTitle"></h1></div>
+      <span class="ib" aria-hidden="true" style="visibility:hidden"></span>
+    </header>
+    <div class="scroll" id="listBody" tabindex="-1"></div>
+  </section>
+
+  <section id="song" class="screen" hidden>
+    <header class="top">
+      <button type="button" class="ib ghost" id="songBack"></button>
+      <div class="titles"><h1 class="tt" id="songTitle"></h1></div>
+      <button type="button" class="ib ghost" id="songMute" aria-pressed="false"></button>
+    </header>
+    <div class="cam" id="cam"><div class="track" id="track"></div></div>
+    <div class="gd"></div>
+    <div class="pn">
+      <p class="caption" id="caption" role="status"></p>
+      <ul class="rows" id="rows"></ul>
+      <div class="acts2" id="songActs"></div>
+      <p class="contact" id="songContact" hidden></p>
+    </div>
+  </section>
+
+  <div id="sheet" hidden>
+    <div class="box" role="dialog" aria-modal="true" aria-labelledby="sheetHead">
+      <h2 id="sheetHead"></h2>
+      <p id="sheetText"></p>
+      <div id="sheetForm">
+        <div class="two"><select id="wordA"></select><select id="wordB"></select></div>
+        <label class="agree"><input type="checkbox" id="agreeKeep"><span></span></label>
+        <label class="agree"><input type="checkbox" id="agreeOwn"><span></span></label>
+      </div>
+      <div class="two"><button type="button" class="big b2" id="sheetCancel"></button><button type="button" class="big" id="sheetOk"></button></div>
+    </div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="dialog" hidden>
+    <div class="box" role="alertdialog" aria-modal="true" aria-labelledby="dialogText">
+      <p id="dialogText"></p>
+      <div class="two"><button type="button" class="big b2" id="dialogCancel"></button><button type="button" class="big" id="dialogOk"></button></div>
+    </div>
+  </div>
+</main>
+</body>
+</html>
