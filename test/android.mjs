@@ -57,10 +57,12 @@ async function fits(name){
   const sb = Math.max(0, ...[...bars.matchAll(/statusBars[^\n]*?frame=\[\d+,\d+\]\[\d+,(\d+)\]/g)].map(m => +m[1])), nbs = [...bars.matchAll(/navigationBars[^\n]*?frame=\[\d+,(\d+)\]\[\d+,\d+\]/g)].map(m => +m[1]).filter(n => n > H / 2), nb = nbs.length ? Math.min(...nbs) : H;
   const list = await ev(`[...document.querySelectorAll("#app button, #app a")].filter(b => b.offsetParent && !b.closest("#list, #song .rows")).map(b => { const r = b.getBoundingClientRect(); return [b.id || b.textContent.trim().slice(0, 12), r.top, r.bottom, r.left, r.right, devicePixelRatio]; })`);
   const out = list.filter(([, t, b, l, r, d]) => t * d + off.y < sb - 1 || b * d + off.y > nb + 1 || l < -1 || r * d > W + 1).map(x => x[0]);
+  const cut = await ev(`[...document.querySelectorAll(".screen:not([hidden]) .top")].some(t => { const a = t.getBoundingClientRect(); return [...t.querySelectorAll(".tt, .badge")].some(x => { const b = x.getBoundingClientRect(); return b.height && (b.top < a.top - 1 || b.bottom > a.bottom + 1); }); })`);
+  ok("제목이 잘리지 않음: " + name, !cut);
   ok("화면 안에 다 들어옴: " + name, !out.length, `상태줄 ${sb} 아래막대 ${nb} ${out.slice(0, 6).join(", ")}`);
 }
 async function main(){
-  sh("logcat -c"); console.log("INFO 안드로이드", sh("getprop ro.build.version.release"), "WebView", sh("dumpsys webviewupdate | grep -m1 'Current WebView'"));
+  sh("logcat -c"); console.log("INFO 안드로이드", sh("getprop ro.build.version.release"), "WebView", sh("dumpsys webviewupdate | grep -i 'current webview package' | head -1"));
   await launch(); await calibrate(); stop(); await launch();
   ok("첫 화면이 열림", await shown("#home")); shot("1-home"); await fits("첫 화면");
   ok("누르기 전에는 소리 장치가 쉬고 있음", !(await ev("!!window.__ctx && __ctx.state === 'running'")));
@@ -91,7 +93,7 @@ async function main(){
   await tap(q("#joinBtn")); ok("인터넷 없이도 시작 노래가 보임", await until("document.querySelectorAll('#listBody .card').length >= 5", 20000)); shot("9-offline"); await back();
   sh("svc wifi enable; svc data enable"); stop();
   sh("wm size 720x1280; wm density 320"); await wait(2500); await launch(false); await calibrate(); stop(); await launch(false); await fits("작은 휴대폰 첫 화면"); await tap(q("#startBtn")); await fits("작은 휴대폰 만들기 화면"); shot("10-small");
-  sh("settings put system font_scale 1.3"); stop(); await launch(false); await tap(q("#startBtn")); await fits("큰 글씨 만들기 화면"); shot("11-bigfont"); sh("settings put system font_scale 1.0; wm size reset; wm density reset");
+  sh("settings put system font_scale 1.3"); stop(); await launch(false); await calibrate(); stop(); await launch(false); await tap(q("#startBtn")); ok("큰 글씨에서도 만들기로 들어감", await shown("#make")); await fits("큰 글씨 만들기 화면"); shot("11-bigfont"); sh("settings put system font_scale 1.0; wm size reset; wm density reset");
 }
 try { await main(); } catch(e){ ok("시험이 중간에 멈춤", false, e.message); try { shot("99-stop"); } catch {} }
 ok("화면 오류 없음", !errors.length, errors.slice(0, 3).join(" | "));

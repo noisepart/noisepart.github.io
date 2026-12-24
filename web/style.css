@@ -310,3 +310,5 @@ button:focus-visible{outline:3px solid #5ff0dc;outline-offset:1px;z-index:5}
 .applayer .apple{background:#1c1238;color:#fff}.applayer .danger{color:#c01f45}
 .alink{color:#5a35c0}.alinks{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
 .brow{display:flex;align-items:center;gap:8px;font-size:15px}.brow span{flex:1;min-width:0}
+/* 목록 글씨가 달과 별에 가리지 않게 */
+#list{background:#35246e}

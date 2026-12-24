@@ -1,11 +1,12 @@
 name: 에뮬레이터 시험
-on: {workflow_dispatch: {}, push: {branches: [main], paths: ["test/android.mjs", ".github/workflows/emulator.yml"]}}
+on: {workflow_dispatch: {}, push: {branches: [main], paths: ["app/**", "web/**", "test/android.mjs", ".github/workflows/emulator.yml"]}}
 permissions: {contents: read}
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy: {fail-fast: false, matrix: {api: [31, 36]}}
+    continue-on-error: ${{ matrix.api == '37.0' }}
+    strategy: {fail-fast: false, matrix: {api: ["31", "36", "37.0"]}}
     env: {GOOGLE_WEB_CLIENT_ID: "${{ vars.GOOGLE_WEB_CLIENT_ID }}"}
     steps:
       - uses: actions/checkout@v4
