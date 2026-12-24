@@ -1,0 +1,24 @@
+name: 운영 서버 확인
+on: {workflow_dispatch: {}, push: {branches: [main], paths: [".github/workflows/check.yml"]}}
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env: {K: "${{ secrets.STATS_KEY }}", B: "https://api.ohsangplay.com/choir"}
+    steps:
+      - name: 확인 (기록에 web 실행 1개가 시험으로 남음)
+        run: |
+          bad=0; is() { if [ "$2" = "$3" ]; then echo "RESULT 통과 $1"; else echo "RESULT 실패 $1 ($2)"; bad=1; fi; }
+          code() { curl -s -o /tmp/o -w '%{http_code}' "$@"; }
+          is "노래 목록" "$(code "$B/sync?list=songs")" 200
+          is "로그인 없이 공개 막기" "$(code -X POST -d '{"value":{}}' $B/entries/songs)" 401
+          is "시험용 로그인 막힘" "$(code -X POST -d '{"token":"x","terms":"2026-12-24"}' $B/auth/dev)" 404
+          is "가짜 구글 로그인 거절" "$(code -X POST -d '{"token":"a.b.c"}' $B/auth/google)" 401
+          for p in "" /terms /privacy /delete; do is "안내 페이지 $p" "$(code $B$p)" 200; done
+          is "비밀번호 없이 기록 못 봄" "$(code $B/api/stats)" 401
+          n() { curl -s -H "Authorization: Bearer $K" "$B/api/stats?days=1" | jq '[.counts[]|select(.ev=="open" and .plat=="web")|.n]|add // 0'; }
+          a=$(n); is "기록 보내기" "$(code -X POST -H 'Content-Type: text/plain' -d '{"did":"000000000000000000000000","plat":"web","ver":"test","ev":[{"e":"open","mode":"d0"}]}' $B/api/events)" 204
+          sleep 2; is "기록이 쌓임" "$(n)" "$((a+1))"
+          for i in "" privacy.html; do is "noisepart.ohsangplay.com/$i" "$(code -L https://noisepart.ohsangplay.com/$i)" 200; done
+          is "게임 소스는 사이트에 안 나옴" "$(code -L https://noisepart.ohsangplay.com/web/index.html)" 404
+          exit $bad
