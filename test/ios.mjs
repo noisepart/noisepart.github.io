@@ -1,25 +1,24 @@
 // 아이폰 시뮬레이터에서 앱을 실제로 터치하며 확인한다 (Appium, .github/workflows/simulator.yml)
-import {execFileSync} from "node:child_process"; import {mkdirSync} from "node:fs";
+import {execFileSync} from "node:child_process"; import {mkdirSync} from "node:fs"; import {createServer} from "node:http";
 const [APP, UDID, NAME, MODE] = process.argv.slice(2), ID = "com.ohsang.play.noisepart", S = "http://127.0.0.1:4723";
 const wait = ms => new Promise(r => setTimeout(r, ms)); let bad = 0, sid = "";
 const ok = (n, v, x = "") => { if (!v) bad++; console.log("RESULT", v ? "통과" : "실패", `[${NAME}] ${n}`, x); };
 mkdirSync("shots", {recursive:true}); let no = MODE === "small" ? 20 : 0; const shot = n => execFileSync("xcrun", ["simctl", "io", UDID, "screenshot", `shots/${++no}-${n}.png`], {stdio:"ignore"});
 async function wd(method, path, body){ const r = await fetch(S + path, {method, headers:{"content-type":"application/json"}, body:body && JSON.stringify(body)}); const v = (await r.json()).value; if (v && v.error) throw new Error(`${path.split("/").pop()}: ${v.message.slice(0, 300)}`); return v; }
 const m = (cmd, a = {}) => wd("POST", `/session/${sid}/execute/sync`, {script:"mobile: " + cmd, args:[a]});
-const ev = e => wd("POST", `/session/${sid}/execute/sync`, {script:"return (" + e + ")", args:[]});
-const until = async (e, ms = 20000) => { for (const t = Date.now(); Date.now() - t < ms; await wait(300)) if (await ev(e).catch(() => 0)) return true; return false; };
-const HOOK = `(() => { if (window.__hook) return 1; window.__hook = 1; window.__errs = []; window.__log = []; window.__peak = 0;
-  addEventListener("error", e => __errs.push(String(e.message))); addEventListener("unhandledrejection", e => __errs.push("promise " + (e.reason && e.reason.message || e.reason)));
-  const f = window.fetch; window.fetch = (u, ...r) => String(u).includes("/api/events") ? Promise.resolve(new Response(null, {status:204})) : f(u, ...r); navigator.sendBeacon = () => true;
-  const A = window.AudioContext; window.AudioContext = class extends A { constructor(...a){ super(...a); window.__ctx = this; window.__an = this.createAnalyser(); this.addEventListener("statechange", () => __log.push(this.state)); const b = new Float32Array(2048); setInterval(() => { __an.getFloatTimeDomainData(b); for (const v of b) if (Math.abs(v) > __peak) __peak = Math.abs(v); }, 30); } };
-  const c = AudioNode.prototype.connect; AudioNode.prototype.connect = function(d, ...r){ if (window.__ctx && d === __ctx.destination && this !== window.__an) c.call(this, __an); return c.call(this, d, ...r); }; return 1; })()`;
-async function web(){       // 웹 화면에 연결
-  for (const t = Date.now(); Date.now() - t < 90000; await wait(1000)){
-    try { const c = (await wd("GET", `/session/${sid}/contexts`)).find(x => /WEBVIEW/.test(x)); if (c){ await wd("POST", `/session/${sid}/context`, {name:c}); await ev(HOOK); if (await until("document.querySelector('#startBtn') && !document.querySelector('#startBtn').disabled", 15000)) return; } } catch(e){ if (Date.now() - t > 80000) throw e; }
-  }
-  throw new Error("웹 화면에 연결하지 못함");
+// 앱 안의 다리(ios-bridge.mjs)와 주고받기
+let boot = "", waiting = null, seq = 0; const jobs = [], pend = new Map();
+const give = () => { if (waiting && jobs.length){ const w = waiting; waiting = null; w.end(JSON.stringify(jobs.shift())); } };
+createServer((q, r) => { r.setHeader("access-control-allow-origin", "*"); const u = new URL(q.url, "http://x");
+  if (u.pathname === "/next"){ boot = u.searchParams.get("boot"); if (waiting) waiting.end("{}"); waiting = r; const t = setTimeout(() => { if (waiting === r){ waiting = null; r.end("{}"); } }, 8000); r.on("close", () => { clearTimeout(t); if (waiting === r) waiting = null; }); give(); }
+  else { let b = ""; q.on("data", d => b += d); q.on("end", () => { r.end("{}"); try { const d = JSON.parse(b), p = pend.get(d.id); pend.delete(d.id); if (p) d.e ? p[1](new Error(d.e)) : p[0](d.v); } catch {} }); } }).listen(9333, "127.0.0.1");
+const ev = (e, ms = 20000) => new Promise((res, rej) => { const id = ++seq, t = setTimeout(() => { pend.delete(id); const k = jobs.findIndex(x => x.id === id); if (k >= 0) jobs.splice(k, 1); rej(new Error("앱 응답 없음: " + e.slice(0, 60))); }, ms); pend.set(id, [v => { clearTimeout(t); res(v); }, x => { clearTimeout(t); rej(x); }]); jobs.push({id, expr:"(" + e + ")"}); give(); });
+const until = async (e, ms = 20000) => { for (const t = Date.now(); Date.now() - t < ms; await wait(300)) if (await ev(e, 5000).catch(() => 0)) return true; return false; };
+async function web(old = ""){       // 새로 켜진 앱이 준비될 때까지
+  for (const t = Date.now(); Date.now() - t < 120000; await wait(500)) if (boot && boot !== old && await ev("document.querySelector('#startBtn') && !document.querySelector('#startBtn').disabled", 5000).catch(() => 0)) return;
+  throw new Error("앱 화면이 준비되지 않음 (다리 " + (boot ? "연결됨" : "연결 안 됨") + ")");
 }
-const relaunch = async () => { await m("terminateApp", {bundleId:ID}); await wait(800); await m("launchApp", {bundleId:ID}); await wait(2000); await web(); };
+const relaunch = async () => { const old = boot; await m("terminateApp", {bundleId:ID}); await wait(800); await m("launchApp", {bundleId:ID}); await wait(2000); await web(old); };
 async function tap(expr){
   const r = await ev(`(() => { const e = ${expr}; if (!e) return null; e.scrollIntoView({block:"nearest"}); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
   if (!r) throw new Error("누를 것이 없음 " + expr); await m("tap", {x:r[0], y:r[1]}); await wait(700);
@@ -33,7 +32,7 @@ async function fits(name){
 }
 const errs = async () => { const e = await ev("window.__errs").catch(() => []); ok("화면 오류 없음", !e.length, e.join(" | ")); };
 async function main(){
-  const s = await wd("POST", "/session", {capabilities:{alwaysMatch:{platformName:"iOS", "appium:automationName":"XCUITest", "appium:udid":UDID, "appium:app":APP, "appium:newCommandTimeout":600, "appium:wdaLaunchTimeout":600000, "appium:wdaConnectionTimeout":600000, "appium:webviewConnectTimeout":60000, "appium:webviewConnectRetries":30, "appium:autoAcceptAlerts":false}, firstMatch:[{}]}});
+  const s = await wd("POST", "/session", {capabilities:{alwaysMatch:{platformName:"iOS", "appium:automationName":"XCUITest", "appium:udid":UDID, "appium:app":APP, "appium:newCommandTimeout":600, "appium:wdaLaunchTimeout":600000, "appium:wdaConnectionTimeout":600000, "appium:simulatorStartupTimeout":600000, "appium:useNewWDA":false, "appium:autoAcceptAlerts":false}, firstMatch:[{}]}});
   sid = s.sessionId; console.log("INFO", NAME, "iOS", s.capabilities.platformVersion);
   await web(); ok("첫 화면이 열림", await shown("#home")); shot("home"); await fits("첫 화면");
   await tap(q("#soloBtn")); ok("혼자 만들기로 들어감", await shown("#make")); await fits("만들기 화면");
@@ -59,4 +58,4 @@ async function main(){
 }
 try { await main(); } catch(e){ ok("시험이 중간에 멈춤", false, e.message); try { shot("stop"); } catch {} }
 if (sid) await wd("DELETE", "/session/" + sid).catch(() => {});
-console.log("RESULT 끝", `[${NAME}]`, bad ? `실패 ${bad}개` : "모두 통과"); process.exitCode = bad ? 1 : 0;
+console.log("RESULT 끝", `[${NAME}]`, bad ? `실패 ${bad}개` : "모두 통과"); process.exit(bad ? 1 : 0);

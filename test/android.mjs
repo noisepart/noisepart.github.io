@@ -2,11 +2,11 @@
 import {execFileSync} from "node:child_process";
 import {writeFileSync, mkdirSync} from "node:fs";
 const PKG = "com.ohsang.play.noisepart.debug", ACT = PKG + "/com.ohsang.play.noisepart.MainActivity";
-const adb = (...a) => execFileSync("adb", a, {encoding:"utf8", maxBuffer:1 << 26});
+const adb = (...a) => execFileSync("adb", a, {encoding:"utf8", maxBuffer:1 << 26, timeout:60000});
 const sh = c => adb("shell", c).trim(), wait = ms => new Promise(r => setTimeout(r, ms));
 let bad = 0; const ok = (n, v, x = "") => { if (!v) bad++; console.log("RESULT", v ? "통과" : "실패", n, x); return v; };
 mkdirSync("shots", {recursive:true});
-const shot = n => writeFileSync(`shots/${n}.png`, execFileSync("adb", ["exec-out", "screencap", "-p"], {maxBuffer:1 << 26}));
+const shot = n => writeFileSync(`shots/${n}.png`, execFileSync("adb", ["exec-out", "screencap", "-p"], {maxBuffer:1 << 26, timeout:60000}));
 const front = () => (sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1").match(/ ([\w.]+)\//) || [])[1];
 
 let ws, seq = 0, pend = new Map(), errors = [];
@@ -20,8 +20,8 @@ async function attach(){
   for (let i = 0; i < 60; i++){
     try {
       const pid = sh("pidof " + PKG); adb("forward", "tcp:9222", "localabstract:webview_devtools_remote_" + pid);
-      const t = (await (await fetch("http://127.0.0.1:9222/json")).json()).find(x => x.type === "page" && /localhost/.test(x.url));
-      ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+      const t = (await (await fetch("http://127.0.0.1:9222/json", {signal:AbortSignal.timeout(8000)})).json()).find(x => x.type === "page" && /localhost/.test(x.url));
+      ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; setTimeout(j, 10000); });
       ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { pend.get(d.id)?.(d); pend.delete(d.id); } else if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text); };
       await cdp("Runtime.enable"); await cdp("Network.enable"); await cdp("Network.setBlockedURLs", {urls:["*/api/events*"]});      // 시험이 사용 기록에 섞이지 않게
       return;
@@ -104,4 +104,4 @@ async function main(){
 try { await main(); } catch(e){ ok("시험이 중간에 멈춤", false, e.message); try { shot("99-stop"); } catch {} }
 ok("화면 오류 없음", !errors.length, errors.slice(0, 3).join(" | "));
 const crash = sh("logcat -d -b crash | grep -A6 'Process: com.ohsang' | head -12 || true"); ok("앱이 죽지 않음", !crash, crash);
-console.log("RESULT 끝", bad ? `실패 ${bad}개` : "모두 통과"); process.exitCode = bad ? 1 : 0;
+console.log("RESULT 끝", bad ? `실패 ${bad}개` : "모두 통과"); process.exit(bad ? 1 : 0);
