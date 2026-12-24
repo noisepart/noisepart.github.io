@@ -1,10 +1,10 @@
 name: 아이폰 시뮬레이터 시험
-on: {workflow_dispatch: {}, push: {branches: [main], paths: ["app/**", "web/**", "test/ios.mjs", "test/ios-bridge.mjs", ".github/workflows/simulator.yml"]}}
+on: {workflow_dispatch: {inputs: {mac: {description: "맥 종류", default: "macos-26"}}}, push: {branches: [main], paths: ["app/**", "web/**", "test/ios.mjs", "test/ios-bridge.mjs", ".github/workflows/simulator.yml"]}}
 permissions: {contents: read}
 concurrency: {group: simulator, cancel-in-progress: true}
 jobs:
   test:
-    runs-on: macos-26
+    runs-on: ${{ inputs.mac || 'macos-26-intel' }}
     timeout-minutes: 55
     env: {GOOGLE_WEB_CLIENT_ID: "${{ vars.GOOGLE_WEB_CLIENT_ID }}", GOOGLE_IOS_CLIENT_ID: "${{ vars.GOOGLE_IOS_CLIENT_ID }}"}
     steps:
