@@ -1,10 +1,12 @@
 // 아이폰 시뮬레이터에서 앱을 실제로 터치하며 확인한다 (Appium, .github/workflows/simulator.yml)
-import {execFileSync} from "node:child_process"; import {mkdirSync} from "node:fs"; import {createServer} from "node:http";
+import {execFileSync} from "node:child_process"; import {mkdirSync} from "node:fs"; import {createServer, request} from "node:http";
 const [APP, UDID, NAME, MODE] = process.argv.slice(2), ID = "com.ohsang.play.noisepart", S = "http://127.0.0.1:4723";
 const wait = ms => new Promise(r => setTimeout(r, ms)); let bad = 0, sid = "";
 const ok = (n, v, x = "") => { if (!v) bad++; console.log("RESULT", v ? "통과" : "실패", `[${NAME}] ${n}`, x); };
 mkdirSync("shots", {recursive:true}); let no = MODE === "small" ? 20 : 0; const shot = n => execFileSync("xcrun", ["simctl", "io", UDID, "screenshot", `shots/${++no}-${n}.png`], {stdio:"ignore"});
-async function wd(method, path, body){ const r = await fetch(S + path, {method, headers:{"content-type":"application/json"}, body:body && JSON.stringify(body)}); const v = (await r.json()).value; if (v && v.error) throw new Error(`${path.split("/").pop()}: ${v.message.slice(0, 300)}`); return v; }
+const wd = (method, path, body) => new Promise((res, rej) => {        // fetch는 5분이면 끊겨서 http를 쓴다
+  const q = request(S + path, {method, headers:{"content-type":"application/json"}, timeout:25 * 60000}, r => { let b = ""; r.on("data", d => b += d); r.on("end", () => { try { const v = JSON.parse(b).value; v && v.error ? rej(new Error(`${path.split("/").pop()}: ${v.message.slice(0, 300)}`)) : res(v); } catch(e){ rej(e); } }); });
+  q.on("error", e => rej(new Error("도구 연결: " + e.message))); q.on("timeout", () => q.destroy(new Error("시간 넘김"))); q.end(body && JSON.stringify(body)); });
 const m = (cmd, a = {}) => wd("POST", `/session/${sid}/execute/sync`, {script:"mobile: " + cmd, args:[a]});
 // 앱 안의 다리(ios-bridge.mjs)와 주고받기
 let boot = "", waiting = null, seq = 0; const jobs = [], pend = new Map();
@@ -32,7 +34,7 @@ async function fits(name){
 }
 const errs = async () => { const e = await ev("window.__errs").catch(() => []); ok("화면 오류 없음", !e.length, e.join(" | ")); };
 async function main(){
-  const s = await wd("POST", "/session", {capabilities:{alwaysMatch:{platformName:"iOS", "appium:automationName":"XCUITest", "appium:udid":UDID, "appium:app":APP, "appium:newCommandTimeout":600, "appium:wdaLaunchTimeout":600000, "appium:wdaConnectionTimeout":600000, "appium:simulatorStartupTimeout":600000, "appium:useNewWDA":false, "appium:autoAcceptAlerts":false}, firstMatch:[{}]}});
+  const s = await wd("POST", "/session", {capabilities:{alwaysMatch:{platformName:"iOS", "appium:automationName":"XCUITest", "appium:udid":UDID, "appium:app":APP, "appium:newCommandTimeout":600, "appium:wdaLaunchTimeout":1200000, "appium:wdaConnectionTimeout":1200000, "appium:simulatorStartupTimeout":600000, "appium:useNewWDA":false, ...(process.env.WDA_DIR ? {"appium:usePrebuiltWDA":true, "appium:derivedDataPath":process.env.WDA_DIR} : {}), "appium:autoAcceptAlerts":false}, firstMatch:[{}]}});
   sid = s.sessionId; console.log("INFO", NAME, "iOS", s.capabilities.platformVersion);
   await web(); ok("첫 화면이 열림", await shown("#home")); shot("home"); await fits("첫 화면");
   await tap(q("#soloBtn")); ok("혼자 만들기로 들어감", await shown("#make")); await fits("만들기 화면");

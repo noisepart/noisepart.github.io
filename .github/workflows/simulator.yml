@@ -5,7 +5,7 @@ concurrency: {group: simulator, cancel-in-progress: true}
 jobs:
   test:
     runs-on: ${{ inputs.mac || 'macos-26-intel' }}
-    timeout-minutes: 55
+    timeout-minutes: 90
     env: {GOOGLE_WEB_CLIENT_ID: "${{ vars.GOOGLE_WEB_CLIENT_ID }}", GOOGLE_IOS_CLIENT_ID: "${{ vars.GOOGLE_IOS_CLIENT_ID }}"}
     steps:
       - uses: actions/checkout@v5
@@ -20,7 +20,11 @@ jobs:
           xcodebuild build -project app/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { echo "RESULT 실패 빌드"; grep -A6 -E "error:|failed" build.log | tail -40 | sed 's/^/INFO /'; exit 1; }
           echo "RESULT 통과 빌드 $(xcodebuild -version | tr '\n' ' ')"; ls dd/Build/Products/Debug-iphonesimulator/App.app | tr '\n' ' '
       - name: 시험 도구
-        run: npm i -g appium@latest >/dev/null 2>&1 && appium driver install xcuitest 2>&1 | tail -2
+        run: |
+          npm i -g appium@latest >/dev/null 2>&1 && appium driver install xcuitest 2>&1 | tail -2
+          WDA=$(find ~/.appium -name WebDriverAgent.xcodeproj -not -path '*/build/*' | head -1)
+          time xcodebuild build-for-testing -project "$WDA" -scheme WebDriverAgentRunner -destination 'generic/platform=iOS Simulator' -derivedDataPath "$PWD/wda" CODE_SIGNING_ALLOWED=NO > wda.log 2>&1 || { tail -20 wda.log | sed 's/^/INFO /'; }
+          ls wda/Build/Products/Debug-iphonesimulator | sed 's/^/INFO /'
       - name: 시험
         run: |
           RT=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[]|select(.isAvailable and (.name|startswith("iOS")))]|last|.identifier'); echo "INFO $RT"
@@ -28,7 +32,7 @@ jobs:
           BIG=$(xcrun simctl list devices available -j | jq -r --arg r "$RT" '.devices[$r][]|select(.name|test("^iPhone [0-9]+ Pro$"))|.udid' | head -1)
           SMALL=$(xcrun simctl create small "iPhone SE (3rd generation)" "$RT" 2>/dev/null || true)
           appium --log-level error > appium.log 2>&1 & sleep 8
-          APP="$PWD/dd/Build/Products/Debug-iphonesimulator/App.app"; code=0
+          export WDA_DIR="$PWD/wda"; APP="$PWD/dd/Build/Products/Debug-iphonesimulator/App.app"; code=0
           xcrun simctl boot "$BIG"; xcrun simctl bootstatus "$BIG" -b >/dev/null; node test/ios.mjs "$APP" "$BIG" "큰 아이폰" full || code=1
           xcrun simctl shutdown "$BIG"
           if [ -n "$SMALL" ]; then xcrun simctl boot "$SMALL"; xcrun simctl bootstatus "$SMALL" -b >/dev/null; node test/ios.mjs "$APP" "$SMALL" "아이폰 SE" small || code=1; else echo "INFO 아이폰 SE를 만들 수 없음"; fi
