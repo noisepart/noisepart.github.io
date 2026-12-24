@@ -1,0 +1,44 @@
+name: 에뮬레이터 시험
+on: {workflow_dispatch: {}, push: {branches: [main], paths: ["test/android.mjs", ".github/workflows/emulator.yml"]}}
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: {fail-fast: false, matrix: {api: [31, 36]}}
+    env: {GOOGLE_WEB_CLIENT_ID: "${{ vars.GOOGLE_WEB_CLIENT_ID }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 21}
+      - run: npm ci && npm ci --prefix app && npm run build
+      - run: npx cap sync android
+        working-directory: app
+      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon -q
+        working-directory: app/android
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: adb install -r app/android/app/build/outputs/apk/debug/app-debug.apk && node test/android.mjs
+      - name: 화면 (작게 줄여 로그에)
+        if: always()
+        run: |
+          node -e '
+          const sharp = require("sharp"), fs = require("fs");
+          (async () => { const f = fs.readdirSync("shots").sort((a, b) => parseInt(a) - parseInt(b)), n = f.length; if (!n) return;
+            const c = await Promise.all(f.map(async (x, i) => ({input:await sharp("shots/" + x).resize(300, 660, {fit:"contain"}).png().toBuffer(), left:(i % 6) * 310, top:Math.floor(i / 6) * 670})));
+            const b = await sharp({create:{width:1860, height:670 * Math.ceil(n / 6), channels:3, background:"#888"}}).composite(c).jpeg({quality:62}).toBuffer();
+            console.log("SHOTS " + f.join(" ")); for (const l of b.toString("base64").match(/.{1,3000}/g)) console.log("IMG " + l); })()'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "emulator-shots-${{ matrix.api }}", path: shots}
