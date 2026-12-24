@@ -31,7 +31,7 @@ jobs:
           xcrun simctl list devicetypes | grep iPhone | tail -6 | sed 's/^/INFO /'
           BIG=$(xcrun simctl create big "iPhone 17 Pro" "$RT" || xcrun simctl create big "iPhone 16 Pro" "$RT")
           SMALL=$(xcrun simctl create small "iPhone SE (3rd generation)" "$RT" 2>/dev/null || true)
-          appium --log-level error > appium.log 2>&1 & sleep 8
+          appium --keep-alive-timeout 1800 --log-level error > appium.log 2>&1 & sleep 8
           export WDA_DIR="$PWD/wda"; APP="$PWD/dd/Build/Products/Debug-iphonesimulator/App.app"; code=0
           for D in "$SMALL|아이폰 SE|small" "$BIG|큰 아이폰|full"; do
             IFS='|' read -r U N M <<< "$D"; [ -n "$U" ] || { echo "INFO $N 만들 수 없음"; continue; }
