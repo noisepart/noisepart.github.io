@@ -312,3 +312,5 @@ button:focus-visible{outline:3px solid #5ff0dc;outline-offset:1px;z-index:5}
 .brow{display:flex;align-items:center;gap:8px;font-size:15px}.brow span{flex:1;min-width:0}
 /* 목록 글씨가 달과 별에 가리지 않게 */
 #list{background:#35246e}
+/* 화면이 상태 표시줄 뒤까지 차는 휴대폰에서도 배경 그림은 막대 안쪽에 맞춘다 (달이 단추와 겹치지 않게) */
+.bg{top:env(safe-area-inset-top);height:calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
