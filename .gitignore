@@ -9,4 +9,3 @@ build/
 .gradle/
 local.properties
 test/shots/
-_site/

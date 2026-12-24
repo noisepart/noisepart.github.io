@@ -1,0 +1,2 @@
+# noisepart.ohsangplay.com 에는 안내 페이지만 띄운다
+exclude: [web, app, worker, test, art, node_modules, package.json, package-lock.json, README.md]
