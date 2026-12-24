@@ -26,7 +26,7 @@ function login(){
     const buttons = list.map(p => {
       const b = btn(T[p], async () => {
         for (const x of buttons) x.disabled = true;
-        let r; try { r = await account.login(p); } catch(e){ console.warn(e); r = {code:"CANCEL"}; }
+        let r; try { r = await account.login(p); } catch(e){ console.warn(e); r = {code:String(e && e.code || "PLUGIN")}; }
         track("login", {mode:p, k:r.ok ? "ok" : r.code || "fail"});
         if (r.ok){ toast(T.hello.replace("{name}", account.me.name)); close(true); return; }
         for (const x of buttons) x.disabled = !check.checked;
