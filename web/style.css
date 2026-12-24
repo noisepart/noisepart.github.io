@@ -314,3 +314,4 @@ button:focus-visible{outline:3px solid #5ff0dc;outline-offset:1px;z-index:5}
 #list{background:#35246e}
 /* 화면이 상태 표시줄 뒤까지 차는 휴대폰에서 달과 별이 단추와 겹치지 않게 그만큼 내린다 */
 .bg>circle{transform:translateY(env(safe-area-inset-top))}
+.applayer .apple::before{content:"\F8FF";font-family:-apple-system,system-ui;margin-right:6px}

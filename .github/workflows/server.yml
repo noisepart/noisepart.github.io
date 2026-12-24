@@ -10,6 +10,9 @@ jobs:
       GOOGLE_CLIENT_IDS: ${{ vars.GOOGLE_WEB_CLIENT_ID }},${{ vars.GOOGLE_IOS_CLIENT_ID }}
       OWNER_IDS: ${{ vars.OWNER_IDS }}
       STATS_KEY: ${{ secrets.STATS_KEY }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_SIGNIN_KEY_ID: ${{ secrets.APPLE_SIGNIN_KEY_ID }}
+      APPLE_SIGNIN_P8: ${{ secrets.APPLE_SIGNIN_P8 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,6 +28,11 @@ jobs:
       - name: 기록 보기 비밀번호
         if: env.STATS_KEY != ''
         run: printf '%s' "$STATS_KEY" | npx wrangler secret put STATS_KEY -c worker/wrangler.toml
+      - name: 애플 탈퇴 연동 키 (있을 때)
+        if: env.APPLE_SIGNIN_P8 != '' && env.APPLE_SIGNIN_KEY_ID != '' && env.APPLE_TEAM_ID != ''
+        run: |
+          put() { printf '%s' "$2" | npx wrangler secret put "$1" -c worker/wrangler.toml; }
+          put APPLE_TEAM_ID "$APPLE_TEAM_ID"; put APPLE_KEY_ID "$APPLE_SIGNIN_KEY_ID"; put APPLE_KEY_P8 "$APPLE_SIGNIN_P8"
       - name: 서버 응답 확인
         run: |
           for i in $(seq 1 10); do

@@ -17,7 +17,7 @@ if (Capacitor.isNativePlatform()){
         ...(platform === "ios" ? {apple:{clientId:"com.ohsang.play.noisepart"}} : {})});
       try { await ready; } catch(e){ ready = null; throw e; }
       const {result} = await SocialLogin.login({provider, options:{}});
-      return {token:result.idToken, code:result.authorizationCode || result.accessToken?.authorizationCode};
+      return {token:result.idToken, code:provider === "apple" ? result.authorizationCode || result.accessToken?.token : undefined};
     }
   };
 }

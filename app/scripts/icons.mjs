@@ -17,3 +17,8 @@ for (const [d, k] of [["mdpi",1],["hdpi",1.5],["xhdpi",2],["xxhdpi",3],["xxxhdpi
   for (const [o, w, h] of [["port",320,480],["land",480,320]]) await sharp({create:{width:w*k, height:h*k, channels:3, background:"#35246e"}}).composite([{input:await sharp(svg(house)).resize(160*k).png().toBuffer()}]).png().toFile(`${res}drawable-${o}-${d}/splash.png`);
 }
 await sharp({create:{width:480, height:320, channels:3, background:"#35246e"}}).png().toFile(res + "drawable/splash.png");
+// iOS
+const ios = root + "app/ios/App/App/Assets.xcassets/";
+await sharp(full).flatten({background:"#35246e"}).removeAlpha().toFile(ios + "AppIcon.appiconset/AppIcon-512@2x.png");
+const big = await sharp({create:{width:2732, height:2732, channels:3, background:"#35246e"}}).composite([{input:await sharp(svg(house)).resize(620).png().toBuffer()}]).png().toBuffer();
+for (const n of ["", "-1", "-2"]) writeFileSync(ios + `Splash.imageset/splash-2732x2732${n}.png`, big);

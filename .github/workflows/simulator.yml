@@ -1,0 +1,43 @@
+name: 아이폰 시뮬레이터 시험
+on: {workflow_dispatch: {}, push: {branches: [main], paths: ["app/**", "web/**", "test/ios.mjs", ".github/workflows/simulator.yml"]}}
+permissions: {contents: read}
+concurrency: {group: simulator, cancel-in-progress: true}
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 50
+    env: {GOOGLE_WEB_CLIENT_ID: "${{ vars.GOOGLE_WEB_CLIENT_ID }}", GOOGLE_IOS_CLIENT_ID: "${{ vars.GOOGLE_IOS_CLIENT_ID }}"}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: {node-version: 24}
+      - run: npm ci && npm ci --prefix app && npm run build
+      - run: npx cap sync ios && bash scripts/ios-google.sh
+        working-directory: app
+      - name: 시뮬레이터용 빌드
+        run: |
+          xcodebuild build -project app/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { echo "RESULT 실패 빌드"; grep -E "error:|failed" build.log | sort -u | head -30 | sed 's/^/INFO /'; exit 1; }
+          echo "RESULT 통과 빌드 $(xcodebuild -version | tr '\n' ' ')"; ls dd/Build/Products/Debug-iphonesimulator/App.app | tr '\n' ' '
+      - name: 시험 도구
+        run: npm i -g appium@latest >/dev/null 2>&1 && appium driver install xcuitest 2>&1 | tail -2
+      - name: 시험
+        run: |
+          RT=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[]|select(.isAvailable and (.name|startswith("iOS")))]|last|.identifier'); echo "INFO $RT"
+          xcrun simctl list devicetypes | grep iPhone | tail -6 | sed 's/^/INFO /'
+          BIG=$(xcrun simctl list devices available -j | jq -r --arg r "$RT" '.devices[$r][]|select(.name|test("^iPhone [0-9]+ Pro$"))|.udid' | head -1)
+          SMALL=$(xcrun simctl create small "iPhone SE (3rd generation)" "$RT" 2>/dev/null || true)
+          appium --log-level error > appium.log 2>&1 & sleep 8
+          APP="$PWD/dd/Build/Products/Debug-iphonesimulator/App.app"; code=0
+          xcrun simctl boot "$BIG"; xcrun simctl bootstatus "$BIG" -b >/dev/null; node test/ios.mjs "$APP" "$BIG" "큰 아이폰" full || code=1
+          xcrun simctl shutdown "$BIG"
+          if [ -n "$SMALL" ]; then xcrun simctl boot "$SMALL"; xcrun simctl bootstatus "$SMALL" -b >/dev/null; node test/ios.mjs "$APP" "$SMALL" "아이폰 SE" small || code=1; else echo "INFO 아이폰 SE를 만들 수 없음"; fi
+          tail -5 appium.log | cut -c1-300 | sed 's/^/INFO /'; exit $code
+      - name: 화면 (작게 줄여 로그에)
+        if: always()
+        run: |
+          node -e '
+          const sharp = require("sharp"), fs = require("fs");
+          (async () => { if (!fs.existsSync("shots")) return; const f = fs.readdirSync("shots").sort((a, b) => parseInt(a) - parseInt(b)), n = f.length; if (!n) return;
+            const c = await Promise.all(f.map(async (x, i) => ({input:await sharp("shots/" + x).resize(300, 650, {fit:"contain"}).png().toBuffer(), left:(i % 6) * 310, top:Math.floor(i / 6) * 660})));
+            const b = await sharp({create:{width:1860, height:660 * Math.ceil(n / 6), channels:3, background:"#888"}}).composite(c).jpeg({quality:62}).toBuffer();
+            console.log("SHOTS " + f.join(" ")); for (const l of b.toString("base64").match(/.{1,3000}/g)) console.log("IMG " + l); })()'
