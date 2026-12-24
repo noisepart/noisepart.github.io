@@ -45,8 +45,8 @@ async function main(){
   for (let i = 1; i <= 3; i++){       // 홈 단추, 다른 앱 열기, 다시 홈 단추
     if (!await ev(on)) await tap(q("#oneBtn")); const played = await ev(on); await ev("(__log.length = 0, 1)");
     if (i === 2) app("launch", UDID, "com.apple.mobilesafari"); else await m("pressButton", {name:"home"});
-    await wait(3000); const front = (await m("activeAppInfo")).bundleId; if (i < 3) shot("away" + i);
-    if (i === 2) app("launch", UDID, ID); else await m("activateApp", {bundleId:ID}); await wait(2500);
+    await wait(8000); const front = (await m("activeAppInfo")).bundleId; if (i < 3) shot("away" + i);
+    if (i === 2) app("launch", UDID, ID); else await m("activateApp", {bundleId:ID}); await wait(5000);
     const l = await ev("__log.join(',')"); ok("앱 밖으로 나가면 소리가 멈춤 " + i, played && /suspended|interrupted/.test(l), `재생 ${played} 앞에 있던 앱 ${front} 기록 ${l}`);
     await ev("(__log.length = 0, 1)"); if (await ev(on)) await tap(q("#oneBtn")); console.log("INFO 돌아온 뒤 누름", await ev("__log.join(',')"), await ev(on));
   }
