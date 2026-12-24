@@ -42,4 +42,7 @@ await B.route("**/choir/**", r => r.abort()); await B.reload(); await ready(B); 
 ok("서버가 안 돼도 받아 둔 노래가 보임", await B.locator('#listBody .card:not([data-id^="seed"])').count() > 0); await B.unroute("**/choir/**");
 await A.getByRole("button", {name:"설정"}).click(); await A.getByRole("button", {name:"계정 지우기"}).click(); await A.click("#dialogOk"); await A.waitForNavigation().catch(() => {}); await ready(A);
 ok("계정 지운 뒤 로그아웃되고 만들던 노래는 남음", await A.evaluate(() => JSON.parse(localStorage.getItem("choir.session")) === null) && (await A.textContent("#startBtn")).includes("이어서"));
+const C = await open("C"); await C.route("**/choir/sync**", () => {}); const t0 = Date.now(); await C.click("#joinBtn");
+await C.waitForFunction(() => document.querySelectorAll("#listBody .card").length > 3, null, {timeout:20000}).catch(() => {}); const took = Date.now() - t0;
+ok("서버가 답하지 않아도 시작 노래가 10초 안에 보임", took < 10000, (took / 1000).toFixed(1) + "초");
 await b.close(); process.exit(bad ? 1 : 0);

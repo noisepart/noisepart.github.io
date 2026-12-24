@@ -7,7 +7,7 @@ let session = null, reports = new Set(), blocks = [], asked = null;
 
 const boot = (async () => { session = await readJson("choir.session", null); blocks = await readJson("choir.blocks", []); })();
 async function call(method, path, body){
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), path.startsWith("/sync") ? 6000 : 12000);   // 목록은 오래 기다리지 않는다
   try {
     const headers = {};
     if (session && !path.startsWith("/sync")) headers.authorization = "Bearer " + session.token;
@@ -31,6 +31,7 @@ function checkMe(){
 
 /* ---------- 목록: 기기에 사본을 두고 바뀐 것만 받는다 ---------- */
 const mirrors = {};
+let downUntil = 0;                       // 서버가 응답하지 않으면 잠깐은 다시 묻지 않고 가진 것만 보여 준다
 function mirror(name){
   if (mirrors[name]) return mirrors[name];
   const m = mirrors[name] = {rev:0, map:new Map(), time:0, ever:false, busy:null};
@@ -43,11 +44,12 @@ function mirror(name){
 function refresh(name){
   const m = mirror(name);
   if (Date.now() - m.time < FRESH) return Promise.resolve(true);
+  if (Date.now() < downUntil) return Promise.resolve(m.ever);
   return m.busy ||= (async () => {
     let changed = false;
     for (let i = 0; i < 40; i++){
       const r = await call("GET", `/sync?list=${encodeURIComponent(name)}&since=${m.rev}`);
-      if (!r.ok) return m.ever;
+      if (!r.ok){ downUntil = Date.now() + 8000; return m.ever; }
       if (r.reset){ m.rev = 0; m.map.clear(); changed = true; continue; }
       for (const e of r.entries){ if (e.gone) m.map.delete(e.id); else m.map.set(e.id, e); changed = true; }
       m.rev = r.rev;
