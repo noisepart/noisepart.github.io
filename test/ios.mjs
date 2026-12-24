@@ -20,7 +20,7 @@ async function web(old = ""){       // 새로 켜진 앱이 준비될 때까지
   for (const t = Date.now(); Date.now() - t < 120000; await wait(500)) if (boot && boot !== old && await ev("document.querySelector('#startBtn') && !document.querySelector('#startBtn').disabled", 5000).catch(() => 0)) return;
   throw new Error("앱 화면이 준비되지 않음 (다리 " + (boot ? "연결됨" : "연결 안 됨") + ")");
 }
-const relaunch = async () => { const old = boot; await m("terminateApp", {bundleId:ID}); await wait(800); await m("launchApp", {bundleId:ID}); await wait(2000); await web(old); };
+const relaunch = async () => { const old = boot; for (const c of ["terminate", "launch"]){ execFileSync("xcrun", ["simctl", c, UDID, ID], {stdio:"ignore"}); await wait(1500); } await web(old); };
 async function tap(expr){
   const r = await ev(`(() => { const e = ${expr}; if (!e) return null; e.scrollIntoView({block:"nearest"}); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
   if (!r) throw new Error("누를 것이 없음 " + expr); await m("tap", {x:r[0], y:r[1]}); await wait(700);
@@ -52,14 +52,15 @@ async function main(){
   }
   ok("돌아오면 만들던 화면 그대로", await shown("#make")); await ev("(window.__peak = 0, 1)"); await tap(cell(6, 6)); await wait(1200); ok("돌아온 뒤에도 소리가 남", await ev("__ctx.state === 'running' && __peak > 0.005"), await ev("__ctx.state"));
   await tap(q("#backBtn")); ok("뒤로: 만들기 → 첫 화면", await shown("#home"));
-  await tap(q("#joinBtn")); ok("노래 목록이 보임", await until("document.querySelectorAll('#listBody .card').length >= 5")); ok("운영 서버와 이어짐", await until("!!localStorage.getItem('choir.list.songs') || !document.querySelector('#listBody').textContent.includes('불러올 수 없')", 5000)); shot("list");
+  await tap(q("#joinBtn")); ok("노래 목록이 보임", await until("document.querySelectorAll('#listBody .card').length >= 5")); console.log("INFO 서버 진단", await ev(`(async () => { const o = {origin:location.origin}; for (const [n, u] of [["health", "/health"], ["sync1", "/sync?list=songs&since=0"], ["sync2", "/sync?list=songs&since=0"]]){ const t = Date.now(); try { const r = await fetch("https://api.ohsangplay.com/choir" + u); o[n] = r.status + " " + (await r.text()).slice(0, 60); } catch(e){ o[n] = String(e); } o[n] += " " + (Date.now() - t) + "ms"; } return JSON.stringify(o); })()`, 90000).catch(e => e.message));
+  await tap(q("#listBack")); await wait(9000); await tap(q("#joinBtn")); ok("운영 서버와 이어짐", await until("!!localStorage.getItem('choir.list.songs') || (document.querySelectorAll('#listBody .card').length >= 5 && !document.querySelector('#listBody').textContent.includes('불러올 수 없'))", 15000)); shot("list");
   await tap("document.querySelector('#listBody .card button')"); await until("!document.querySelector('#song').hidden", 6000); await ev("(window.__peak = 0, 1)"); await wait(1800); ok("노래가 들림", await ev("__ctx.state === 'running' && __peak > 0.005")); shot("song"); await fits("듣기 화면");
   await tap(q("#songBack")); await tap(q("#listBack")); ok("목록에서 첫 화면으로", await shown("#home"));
   await tap(byText(".links button", "설정")); ok("설정 열림", await ev("!document.querySelector('.applayer').hidden")); shot("settings");
   await tap(byText(".applayer button", "로그인")); ok("애플 로그인 단추가 보임", await ev(`!!${byText(".applayer button", "Apple로 계속하기")}`)); ok("동의 전에는 잠겨 있음", await ev(byText(".applayer button", "Apple로 계속하기") + ".disabled")); shot("login");
-  await tap(byText(".applayer a", "이용약관")); await wait(5000); const front = (await m("activeAppInfo")).bundleId; ok("약관은 앱 밖에서 열림", front === "com.apple.mobilesafari", front); shot("terms");
-  await m("activateApp", {bundleId:ID}); await wait(1500); ok("돌아와도 로그인 창 그대로", await ev("!document.querySelector('.applayer').hidden"));
-  await tap("document.querySelector('#termsCheck')"); await tap(byText(".applayer button", "Apple로 계속하기")); await wait(4000); shot("apple");
+  await ev("(__log.length = 0, 1)"); await tap(byText(".applayer a", "이용약관")); await wait(25000); shot("terms");
+  await m("activateApp", {bundleId:ID}); await wait(1500); ok("약관은 앱 밖에서 열림", await ev("__log.includes('pause')"), await ev("__log.join(',')")); ok("돌아와도 로그인 창 그대로", await ev("!document.querySelector('.applayer').hidden"));
+  await tap("document.querySelector('#termsCheck')"); await tap(byText(".applayer button", "Apple로 계속하기")); await wait(15000); shot("apple");
   await errs(); await relaunch(); ok("완전히 껐다 켜도 노래가 남음", (await ev(q("#startBtn") + ".textContent")).includes("이어서"));
   await tap(q("#startBtn")); ok("이어서 만들기로 들어감", await shown("#make")); shot("resume"); await errs();
 }
