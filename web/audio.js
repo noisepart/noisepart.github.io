@@ -41,7 +41,7 @@ function sample(key){
   if (!pending[key]) pending[key] = (async () => {
     try {
       const r = await fetch("sounds/" + key + ".mp3?v=2");
-      if (!r.ok) throw new Error(r.status);
+      if (!r.ok && r.status !== 0) throw new Error(r.status);   // iOS 앱은 안에 든 소리 파일을 상태 0으로 돌려준다
       buffers[key] = tidy(await decode(await r.arrayBuffer()));
     } catch(e){
       console.warn("녹음을 읽지 못함", key, e);

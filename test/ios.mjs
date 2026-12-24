@@ -39,16 +39,16 @@ async function main(){
   await web(); ok("첫 화면이 열림", await shown("#home")); shot("home"); await fits("첫 화면");
   await tap(q("#soloBtn")); ok("혼자 만들기로 들어감", await shown("#make")); await fits("만들기 화면");
   await tap(cell(0, 0)); await wait(1200); ok("첫 이웃을 놓자 소리가 남", await ev("!!window.__ctx && __ctx.state === 'running' && __peak > 0.005"), String(await ev("[window.__ctx && __ctx.state, (window.__peak || 0).toFixed(3)].join(' ')")));
-  console.log("INFO 소리 진단", await ev(`(async () => { const o = {}; const c = window.__ctx; o.state = c.state; o.rate = c.sampleRate; const a = c.currentTime; await new Promise(r => setTimeout(r, 1000)); o.clock = +(c.currentTime - a).toFixed(3); o.session = navigator.audioSession && navigator.audioSession.type;
-    try { const r = await fetch("sounds/grandpa_4.mp3?v=2"); o.http = r.status; const b = await r.arrayBuffer(); o.bytes = b.byteLength; const d = await c.decodeAudioData(b); o.dur = +d.duration.toFixed(2); const x = d.getChannelData(0); let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); o.max = +m.toFixed(2);
-      const off = new OfflineAudioContext(1, 22050, 44100), s = off.createBufferSource(); s.buffer = d; s.connect(off.destination); s.start(); const y = (await off.startRendering()).getChannelData(0); let k = 0; for (const v of y) k = Math.max(k, Math.abs(v)); o.offline = +k.toFixed(2);
-      window.__peak = 0; const osc = c.createOscillator(); osc.connect(c.destination); osc.start(); await new Promise(r => setTimeout(r, 500)); osc.stop(); o.osc = +window.__peak.toFixed(3); } catch(e){ o.err = String(e); } o.peakAgain = 0; return JSON.stringify(o); })()`));
-  await ev("(window.__peak = 0, 1)"); await tap(cell(1, 1)); await wait(1500); console.log("INFO 다시 놓은 소리", await ev("__peak.toFixed(3)"));
   await tap(cell(2, 2)); await tap(cell(4, 4)); ok("자동 저장됨", (await ev(q("#make [data-save]") + ".textContent")) === "자동 저장됨"); shot("make");
   if (MODE === "small"){ await errs(); return; }
-  for (let i = 1; i <= 3; i++){
-    await tap(q("#oneBtn")); await ev("(__log.length = 0, 1)"); await m("pressButton", {name:"home"}); await wait(2500); await m("activateApp", {bundleId:ID}); await wait(1500);
-    const l = await ev("__log.join(',')"); ok("홈으로 나가면 소리가 멈춤 " + i, /suspended|interrupted/.test(l), l); if (await ev("document.querySelector('#oneBtn').getAttribute('aria-pressed') === 'true' || /그만|멈/.test(document.querySelector('#oneBtn').textContent)")) await tap(q("#oneBtn"));
+  const on = "document.querySelector('#oneBtn').textContent.includes('멈춤')", app = (...a) => execFileSync("xcrun", ["simctl", ...a], {stdio:"ignore"});
+  for (let i = 1; i <= 3; i++){       // 홈 단추, 다른 앱 열기, 다시 홈 단추
+    if (!await ev(on)) await tap(q("#oneBtn")); const played = await ev(on); await ev("(__log.length = 0, 1)");
+    if (i === 2) app("launch", UDID, "com.apple.mobilesafari"); else await m("pressButton", {name:"home"});
+    await wait(3000); const front = (await m("activeAppInfo")).bundleId; if (i < 3) shot("away" + i);
+    if (i === 2) app("launch", UDID, ID); else await m("activateApp", {bundleId:ID}); await wait(2500);
+    const l = await ev("__log.join(',')"); ok("앱 밖으로 나가면 소리가 멈춤 " + i, played && /suspended|interrupted/.test(l), `재생 ${played} 앞에 있던 앱 ${front} 기록 ${l}`);
+    await ev("(__log.length = 0, 1)"); if (await ev(on)) await tap(q("#oneBtn")); console.log("INFO 돌아온 뒤 누름", await ev("__log.join(',')"), await ev(on));
   }
   ok("돌아오면 만들던 화면 그대로", await shown("#make")); await ev("(window.__peak = 0, 1)"); await tap(cell(6, 6)); await wait(1200); ok("돌아온 뒤에도 소리가 남", await ev("__ctx.state === 'running' && __peak > 0.005"), await ev("__ctx.state"));
   await tap(q("#backBtn")); ok("뒤로: 만들기 → 첫 화면", await shown("#home"));
