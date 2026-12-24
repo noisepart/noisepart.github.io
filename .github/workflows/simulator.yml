@@ -16,7 +16,7 @@ jobs:
         working-directory: app
       - name: 시뮬레이터용 빌드
         run: |
-          xcodebuild build -project app/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { echo "RESULT 실패 빌드"; grep -E "error:|failed" build.log | sort -u | head -30 | sed 's/^/INFO /'; exit 1; }
+          xcodebuild build -project app/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { echo "RESULT 실패 빌드"; grep -A6 -E "error:|failed" build.log | tail -40 | sed 's/^/INFO /'; exit 1; }
           echo "RESULT 통과 빌드 $(xcodebuild -version | tr '\n' ' ')"; ls dd/Build/Products/Debug-iphonesimulator/App.app | tr '\n' ' '
       - name: 시험 도구
         run: npm i -g appium@latest >/dev/null 2>&1 && appium driver install xcuitest 2>&1 | tail -2
