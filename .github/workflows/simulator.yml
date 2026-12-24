@@ -29,13 +29,14 @@ jobs:
         run: |
           RT=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[]|select(.isAvailable and (.name|startswith("iOS")))]|last|.identifier'); echo "INFO $RT"
           xcrun simctl list devicetypes | grep iPhone | tail -6 | sed 's/^/INFO /'
-          BIG=$(xcrun simctl list devices available -j | jq -r --arg r "$RT" '.devices[$r][]|select(.name|test("^iPhone [0-9]+ Pro$"))|.udid' | head -1)
+          BIG=$(xcrun simctl create big "iPhone 17 Pro" "$RT" || xcrun simctl create big "iPhone 16 Pro" "$RT")
           SMALL=$(xcrun simctl create small "iPhone SE (3rd generation)" "$RT" 2>/dev/null || true)
           appium --log-level error > appium.log 2>&1 & sleep 8
           export WDA_DIR="$PWD/wda"; APP="$PWD/dd/Build/Products/Debug-iphonesimulator/App.app"; code=0
-          xcrun simctl boot "$BIG"; xcrun simctl bootstatus "$BIG" -b >/dev/null; node test/ios.mjs "$APP" "$BIG" "큰 아이폰" full || code=1
-          xcrun simctl shutdown "$BIG"
-          if [ -n "$SMALL" ]; then xcrun simctl boot "$SMALL"; xcrun simctl bootstatus "$SMALL" -b >/dev/null; node test/ios.mjs "$APP" "$SMALL" "아이폰 SE" small || code=1; else echo "INFO 아이폰 SE를 만들 수 없음"; fi
+          for D in "$SMALL|아이폰 SE|small" "$BIG|큰 아이폰|full"; do
+            IFS='|' read -r U N M <<< "$D"; [ -n "$U" ] || { echo "INFO $N 만들 수 없음"; continue; }
+            xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b >/dev/null; node test/ios.mjs "$APP" "$U" "$N" "$M" || code=1; xcrun simctl shutdown "$U"
+          done
           tail -5 appium.log | cut -c1-300 | sed 's/^/INFO /'; exit $code
       - name: 화면 (작게 줄여 로그에)
         if: always()
