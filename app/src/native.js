@@ -9,6 +9,7 @@ if (Capacitor.isNativePlatform()){
   window.choirNative = {
     platform,
     store:{get:async k => (await Preferences.get({key:k})).value, set:(key, value) => Preferences.set({key, value})},
+    onActive:fn => { App.addListener("pause", () => fn(false)); App.addListener("resume", () => fn(true)); },
     onBack:fn => App.addListener("backButton", fn), exit:() => App.exitApp(),
     async login(provider, conf){
       ready ||= SocialLogin.initialize({

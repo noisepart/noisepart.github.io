@@ -106,6 +106,7 @@ if (active) window.pogl = {
     checkMe();
     return {...session.me, guest:false};
   },
+  ...(native ? {performance:{onLifecycle:fn => native.onActive(active => fn({active}))}} : {}),   // 앱이 뒤로 가면 바로 소리를 멈춘다
   dataStore:{shared},
   profiles:{get:async e => ({name:e.name || ""})}
 };

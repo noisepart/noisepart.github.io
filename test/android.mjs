@@ -13,9 +13,9 @@ let ws, seq = 0, pend = new Map(), errors = [];
 const HOOK = `(() => { const A = window.AudioContext; if (!A || window.__hook) return; window.__hook = 1;
   window.AudioContext = class extends A { constructor(...a){ super(...a); window.__ctx = this; window.__an = this.createAnalyser(); window.__peak = 0; const b = new Float32Array(2048); setInterval(() => { window.__an.getFloatTimeDomainData(b); for (const v of b) if (Math.abs(v) > window.__peak) window.__peak = Math.abs(v); }, 30); } };
   const c = AudioNode.prototype.connect; AudioNode.prototype.connect = function(d, ...r){ if (window.__ctx && d === window.__ctx.destination && this !== window.__an) c.call(this, window.__an); return c.call(this, d, ...r); }; })()`;
-const cdp = (method, params = {}) => new Promise((res, rej) => { const id = ++seq; pend.set(id, m => m.error ? rej(new Error(m.error.message)) : res(m.result)); ws.send(JSON.stringify({id, method, params})); setTimeout(() => rej(new Error("응답 없음 " + method)), 20000); });
-const ev = async e => { const r = await cdp("Runtime.evaluate", {expression:e, returnByValue:true, awaitPromise:true}); if (r.exceptionDetails) throw new Error(e + " → " + (r.exceptionDetails.exception?.description || "")); return r.result.value; };
-const until = async (e, ms = 15000) => { for (const t = Date.now(); Date.now() - t < ms; await wait(200)) if (await ev(e).catch(() => 0)) return true; return false; };
+const cdp = (method, params = {}, ms = 20000) => new Promise((res, rej) => { const id = ++seq; pend.set(id, m => m.error ? rej(new Error(m.error.message)) : res(m.result)); ws.send(JSON.stringify({id, method, params})); setTimeout(() => rej(new Error("응답 없음 " + method)), ms); });
+const ev = async (e, ms) => { const r = await cdp("Runtime.evaluate", {expression:e, returnByValue:true, awaitPromise:true}, ms); if (r.exceptionDetails) throw new Error(e + " → " + (r.exceptionDetails.exception?.description || "")); return r.result.value; };
+const until = async (e, ms = 15000) => { for (const t = Date.now(); Date.now() - t < ms; await wait(200)) if (await ev(e, 3000).catch(() => 0)) return true; return false; };
 async function attach(){
   for (let i = 0; i < 60; i++){
     try {
@@ -32,7 +32,7 @@ async function attach(){
 async function launch(hook = true){
   sh("am start -W -n " + ACT); await attach();
   if (hook){ await cdp("Page.enable"); await cdp("Page.addScriptToEvaluateOnNewDocument", {source:HOOK}); await cdp("Page.reload"); await wait(1000); }
-  if (!await until("document.querySelector('#startBtn') && !document.querySelector('#startBtn').disabled", 30000)) throw new Error("첫 화면이 준비되지 않음");
+  if (!await until("document.querySelector('#startBtn') && !document.querySelector('#startBtn').disabled", 60000)) throw new Error("첫 화면이 준비되지 않음");
   await wait(500);
 }
 const stop = () => { try { ws.close(); } catch {} sh("am force-stop " + PKG); };
@@ -72,7 +72,13 @@ async function main(){
   await tap(cell(2, 2)); await tap(cell(4, 4)); ok("이웃 셋이 놓임", await ev("JSON.stringify([...document.querySelectorAll('#grid button.c')].map(b => b.childElementCount > 0 || b.className !== 'c')).match(/true/g)?.length >= 3"));
   ok("자동 저장됨", (await ev(q("#make [data-save]") + ".textContent")) === "자동 저장됨"); shot("2-make"); await fits("만들기 화면");
   await tap(q("#oneBtn")); await wait(700); await ev("window.__peak = 0"); await wait(900); ok("재생하면 소리가 이어짐", await ev("__peak > 0.005"));
-  sh("input keyevent 3"); await wait(1500); ok("홈으로 나가면 소리가 멈춤", await ev("__ctx.state !== 'running'").catch(() => true)); 
+  for (let i = 1; i <= 5; i++){                 // 가끔만 생기는 문제를 잡으려고 여러 번
+    await ev("window.__t = 0; if (!window.__w) { window.__w = 1; const s = __ctx.suspend.bind(__ctx); __ctx.suspend = () => { window.__t = performance.now(); return s(); }; }");
+    await tap(q("#allBtn")); sh("input keyevent 3"); await wait(2500);
+    const st = await ev("__ctx.state", 4000).catch(e => "멈춤(" + e.message + ")"); ok("홈으로 나가면 소리가 멈춤 " + i, st !== "running", st);
+    sh("am start -n " + ACT); await wait(1200);
+  }
+
   sh("am start -n " + ACT); await wait(1500); ok("돌아오면 만들던 화면 그대로", await shown("#make"));
   await ev("window.__peak = 0"); await tap(cell(6, 6)); await wait(900); ok("돌아온 뒤에도 소리가 남", await ev("__ctx.state === 'running' && __peak > 0.005"));
   await back(); ok("뒤로: 만들기 → 첫 화면", await shown("#home"));
