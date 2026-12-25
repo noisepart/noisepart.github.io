@@ -41,6 +41,11 @@ export async function reportMail(env, {o, k}){
     html:`<div style="font:16px/1.7 sans-serif">${rows.map(r => `<b>${r[0]}</b> ${esc(r[1])}`).join("<br>")}<p><a href="${esc(link)}" style="display:inline-block;padding:10px 18px;background:#5a35c0;color:#fff;border-radius:8px;text-decoration:none">확인하고 처리하기</a></p><p>${many}</p></div>`});
   return true;
 }
+// 배포할 때 메일이 나가는지 확인한다. 안 되면 까닭을 돌려준다
+export async function testMail(env){
+  try { await env.MAIL.send({from:{email:"noisepart@ohsangplay.com", name:"소음 합창단"}, to:env.REPORT_MAIL, subject:"[소음 합창단] 신고 알림 시험", text:"신고 알림 메일이 잘 도착하는지 보는 시험이에요. 실제 신고가 아니니 할 일은 없어요."}); return {ok:true}; }
+  catch(e){ return {ok:false, code:String(e && e.code || "ERROR"), message:String(e && e.message || e).slice(0, 200)}; }
+}
 const html = (title, body, status = 200) => new Response(`<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>${title}</title><style>body{font:16px/1.7 system-ui,sans-serif;max-width:560px;margin:0 auto;padding:24px 18px;color:#1c1238;background:#fffaf0}table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:12px}td{border:1px solid #d8cfe8;height:34px;text-align:center;overflow:hidden}td.on{background:#ffdf9e}button{font:inherit;width:100%;padding:12px;margin:6px 0;border:1px solid #5a35c0;border-radius:8px;background:#fff;color:#5a35c0}.done{background:#dff5e3;padding:10px;border-radius:8px}</style><h1 style="font-size:22px">${title}</h1>${body}</html>`,
   {status, headers:{"content-type":"text/html; charset=utf-8", "cache-control":"no-store", "content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"}});
 export async function modPage(req, env, url, resetTo){

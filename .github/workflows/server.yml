@@ -1,5 +1,5 @@
 name: 서버 배포
-on: {workflow_dispatch: {}}
+on: {workflow_dispatch: {inputs: {mail: {description: 신고 알림 시험 메일 보내기, type: boolean, default: false}}}}
 permissions: {contents: read}
 jobs:
   deploy:
@@ -43,3 +43,8 @@ jobs:
             sleep 3
           done
           echo "::error::서버가 응답하지 않아요"; exit 1
+      - name: 시험 메일
+        if: inputs.mail
+        run: |
+          sleep 5; R=$(curl -sS -X POST -H "Authorization: Bearer $STATS_KEY" https://api.ohsangplay.com/choir/api/mail-test); echo "$R"
+          if [ "$(echo "$R" | jq -r .ok)" = true ]; then echo "::notice title=시험 메일::보냈어요"; else echo "::error title=시험 메일::$(echo "$R" | jq -r '"\(.code) \(.message)"')"; exit 1; fi

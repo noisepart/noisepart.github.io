@@ -5,7 +5,7 @@ import {verifyIdToken, appleRefresh, appleRevoke} from "./auth.js";
 import {page} from "./pages.js";
 import {ChoirStats, parseBatch} from "./stats.js";
 import {checkName} from "./names.js";
-import {reportMail, modPage} from "./mod.js";
+import {reportMail, modPage, testMail} from "./mod.js";
 export {ChoirStats};
 
 const LISTS = ["songs", "reports", "creator:review"], SYNC_PAGE = 500;
@@ -211,6 +211,10 @@ export default {
         }
       }
       if (req.method === "POST" && path === "/api/events") return await ingest(req, env);
+      if (req.method === "POST" && path === "/api/mail-test"){
+        if (!env.STATS_KEY || req.headers.get("authorization") !== "Bearer " + env.STATS_KEY) return no("NOT_ALLOWED", 401);
+        return reply(await testMail(env));
+      }
       let m;
       if (req.method === "POST" && (m = /^\/auth\/(apple|google|dev)$/.exec(path))) return await login(req, env, m[1]);
       if (req.method === "POST" && path === "/auth/logout"){
