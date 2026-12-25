@@ -12,6 +12,8 @@ jobs:
           code() { curl -s -o /tmp/o -w '%{http_code}' "$@"; }
           is "노래 목록" "$(code "$B/sync?list=songs")" 200
           is "로그인 없이 공개 막기" "$(code -X POST -d '{"value":{}}' $B/entries/songs)" 401
+          is "로그인 없이 닉네임 막기" "$(code -X POST -d '{"name":"아무개"}' $B/me/name)" 401
+          is "로그인 없이 닉네임 초기화 막기" "$(code -X POST $B/names/u00000000000000000000/reset)" 401
           is "시험용 로그인 막힘" "$(code -X POST -d '{"token":"x","terms":"2026-12-24"}' $B/auth/dev)" 404
           is "가짜 구글 로그인 거절" "$(code -X POST -d '{"token":"a.b.c"}' $B/auth/google)" 401
           for p in "" /terms /privacy /delete; do is "안내 페이지 $p" "$(code $B$p)" 200; done
