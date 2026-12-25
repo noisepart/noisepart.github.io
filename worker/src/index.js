@@ -5,6 +5,7 @@ import {verifyIdToken, appleRefresh, appleRevoke} from "./auth.js";
 import {page} from "./pages.js";
 import {ChoirStats, parseBatch} from "./stats.js";
 import {checkName} from "./names.js";
+import {reportMail, modPage} from "./mod.js";
 export {ChoirStats};
 
 const LISTS = ["songs", "reports", "creator:review"], SYNC_PAGE = 500;
@@ -95,7 +96,7 @@ function clean(list, v){
   const items = v.items.filter(it => validKey(it) && ["hide","ok","infringe"].includes(it.d)).map(it => ({o:String(it.o), k:it.k, d:it.d, t:Number(it.t) || 0}));
   return items.length === v.items.length && items.length ? {items} : null;
 }
-async function post(req, env, list){
+async function post(req, env, ctx, list){
   const u = await userOf(req, env);
   if (!u) return no("LOGIN_REQUIRED", 401);
   if (u.banned) return no("NOT_ALLOWED", 403);
@@ -113,6 +114,7 @@ async function post(req, env, list){
     VALUES (?1, (SELECT coalesce(max(rev), 0) + 1 FROM entries WHERE list = ?1), ?2, ?3, ?4, ?5, ?6) ON CONFLICT DO NOTHING RETURNING id`)
     .bind(list, u.id, u.name, JSON.stringify(value), dedupe, now).first();
   if (!e) return dedupe ? reply({ok:true}) : no("RATE", 429);
+  if (list === "reports") ctx.waitUntil(reportMail(env, value).catch(e => console.error("신고 메일", e && e.code, e)));
   return reply({ok:true, entry:{id:e.id, userId:u.id, name:u.name, value, at:now}});
 }
 const WIPE = "UPDATE entries SET deleted = 1, value = NULL, name = '', user_id = '', dedupe = NULL, rev = (SELECT max(rev) + 1 FROM entries WHERE list = ?1) WHERE id = ?2 AND list = ?1 AND deleted = 0";
@@ -164,10 +166,14 @@ async function resetName(req, env, id){
   const u = await userOf(req, env);
   if (!u) return no("LOGIN_REQUIRED", 401);
   if (!u.creator) return no("NOT_ALLOWED", 403);
-  if (!await env.DB.prepare("SELECT 1 FROM users WHERE id = ?").bind(id).first()) return no("NOT_FOUND", 404);
+  const name = await resetTo(env, id);
+  return name ? reply({ok:true, name}) : no("NOT_FOUND", 404);
+}
+async function resetTo(env, id){
+  if (!await env.DB.prepare("SELECT 1 FROM users WHERE id = ?").bind(id).first()) return null;
   const name = makeName();
   await applyName(env, id, name, today() + 30, 0);
-  return reply({ok:true, name});
+  return name;
 }
 
 const stats = env => env.STATS.get(env.STATS.idFromName("all"));
@@ -190,6 +196,7 @@ export default {
     const url = new URL(req.url), path = url.pathname.replace(/^\/choir(?=\/|$)/, "").replace(/\/$/, "") || "/";
     if (req.method === "OPTIONS") return new Response(null, {status:204, headers:CORS});
     try {
+      if (path === "/mod" && ["GET", "POST"].includes(req.method)) return await modPage(req, env, url, id => resetTo(env, id));
       if (req.method === "GET"){
         const html = page(path);
         if (html) return new Response(html, {headers:{"content-type":"text/html; charset=utf-8", "cache-control":"public, max-age=3600"}});
@@ -214,7 +221,7 @@ export default {
       if (req.method === "POST" && path === "/me/name") return await rename(req, env);
       if (req.method === "POST" && (m = /^\/names\/(u[0-9a-f]{20})\/reset$/.exec(path))) return await resetName(req, env, m[1]);
       if (req.method === "DELETE" && path === "/me") return await deleteMe(req, env);
-      if (req.method === "POST" && (m = /^\/entries\/([a-z:]+)$/.exec(path)) && LISTS.includes(m[1])) return await post(req, env, m[1]);
+      if (req.method === "POST" && (m = /^\/entries\/([a-z:]+)$/.exec(path)) && LISTS.includes(m[1])) return await post(req, env, ctx, m[1]);
       if (req.method === "DELETE" && (m = /^\/entries\/([a-z:]+)\/(\d{1,15})$/.exec(path)) && LISTS.includes(m[1])) return await remove(req, env, m[1], Number(m[2]));
       return no("NOT_FOUND", 404);
     } catch(e){ console.error(e); return no("ERROR", 500); }

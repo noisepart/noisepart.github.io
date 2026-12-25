@@ -38,6 +38,15 @@ const rs = await call("GET", "/sync?list=reports&since=0");
 ok("신고한 사람 숨김", rs.entries.length > 0 && rs.entries.every(e => !e.userId && !e.name));
 ok("판단은 제작자만", (await call("POST", "/entries/creator:review", B.token, {value:{items:[{o:"1", k:0, d:"hide", t:1}]}})).code === "NOT_ALLOWED");
 ok("A 노래가 받은 신고 수로만 보임", (await call("GET", "/me", B.token)).reports.length === 1);
+// 신고 메일 링크와 처리 화면 (시험 서버의 STATS_KEY는 test)
+const {modLink} = await import("../worker/src/mod.js"), o1 = String(s1.entry.id), link = await modLink({STATS_KEY:"test"}, o1, 0, Date.now() + 1e6, API);
+const press = async act => (await fetch(link, {method:"POST", body:new URLSearchParams({act})})).text(), marks = async () => (await call("GET", "/sync?list=creator:review&since=0&x=" + Math.random())).entries;
+const pg = await fetch(link), pt = await pg.text(); ok("처리 화면", pg.status === 200 && pt.includes("신고</b> 1건") && pt.includes("아직 보이는 중") && pt.includes("고양이"));
+ok("화면을 열기만 하면 아무것도 안 바뀜", !(await (await fetch(link)).text()).includes("가림</p>"));
+for (const [n, u] of [["다른 동", link.replace("k=0", "k=1")], ["다른 노래", link.replace("o=" + o1, "o=99999")], ["서명 없음", link.replace(/sig=[^&]+/, "")], ["지난 링크", await modLink({STATS_KEY:"test"}, o1, 0, 1, API)], ["다른 비밀번호", await modLink({STATS_KEY:"no"}, o1, 0, Date.now() + 1e6, API)]]) ok("링크 바꿔 쓰기 막기: " + n, (await fetch(u, {method:"POST", body:new URLSearchParams({act:"hide"})})).status === 403);
+ok("메일에서 가리기", (await press("hide")).includes("가렸어요")); ok("메일에서 되돌리기", (await press("ok")).includes("정상으로 판단해"));
+ok("앱에 판단이 전해짐", (await marks()).flatMap(e => e.value.items).filter(i => i.o === o1 && i.k === 0).map(i => i.d).join() === "hide,ok");
+ok("메일에서 닉네임 초기화", (await press("name")).includes("30일") && !(await call("GET", "/me", A.token)).me.name.includes(N.slice(0, 5)));
 await wait(15500);
 const last = (await call("GET", "/sync?list=songs&since=0")).rev;
 ok("계정 지우기", (await call("DELETE", "/me", A.token)).ok && (await call("GET", "/me", A.token)).s === 401);

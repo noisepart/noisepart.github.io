@@ -8,6 +8,12 @@ routes = [{ pattern = "api.ohsangplay.com/choir*", zone_name = "ohsangplay.com" 
 APPLE_CLIENT_IDS = "com.ohsang.play.noisepart"
 GOOGLE_CLIENT_IDS = ""   # 웹 클라이언트 ID,iOS 클라이언트 ID
 OWNER_IDS = ""           # 신고 모음을 볼 내 계정 번호 (앱 설정 화면 아래에 나옴)
+REPORT_MAIL = "dkwkehd2@gmail.com"   # 신고 알림을 받을 메일. Cloudflare에서 인증한 받는 주소여야 함
+
+[[send_email]]
+name = "MAIL"
+destination_address = "dkwkehd2@gmail.com"
+allowed_sender_addresses = ["noisepart@ohsangplay.com"]
 
 [[d1_databases]]
 binding = "DB"
