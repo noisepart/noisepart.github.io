@@ -10,7 +10,7 @@ const layer = el("div", "applayer"), box = el("div", "box");
 layer.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.tabIndex = -1; layer.append(box);
 let done = null;
 function open(label, ...nodes){
-  box.textContent = ""; box.setAttribute("aria-label", label);
+  box.textContent = ""; layer.classList.remove("typing"); box.setAttribute("aria-label", label);
   box.append(el("h2", "", label), ...nodes); layer.hidden = false; box.scrollTop = 0; box.focus();
 }
 function close(v){ layer.hidden = true; const d = done; done = null; if (d) d(v === true); }
@@ -38,11 +38,29 @@ function login(){
     open(T.login, el("p", "", list.length ? T.loginWhy : T.noLogin), ...(list.length ? [agree, ...buttons] : []), btn(T.close, () => close()));
   });
 }
+function rename(){
+  const input = el("input", "nick"), hint = el("p", "small", T.nickRule);
+  input.type = "text"; input.maxLength = 12; input.value = account.me.name; input.autocomplete = "off"; input.spellcheck = false;
+  input.setAttribute("aria-label", T.nick); input.enterKeyHint = "done"; hint.setAttribute("role", "status");
+  const say = t => { hint.textContent = t; hint.classList.add("bad"); };
+  const save = btn(T.nickSave, async () => {
+    if (save.disabled) return;
+    save.disabled = true; hint.textContent = T.nickRule; hint.classList.remove("bad");
+    const r = await account.rename(input.value.trim());
+    track("rename", {k:r.ok ? "ok" : r.code || "fail"});
+    if (r.ok){ input.blur(); toast(T.nickDone.replace("{name}", r.me.name)); await settings(); return; }
+    say(T[r.code] || strings.msg.failed); save.disabled = false;
+  });
+  input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) save.click(); });
+  open(T.nickChange, input, hint, save, btn(T.close, settings));
+  layer.classList.add("typing"); input.focus(); input.select();
+}
 async function settings(){
   await account.ready;
   const me = account.me, nodes = [];
   if (me){
     nodes.push(el("p", "", T.signedIn.replace("{name}", me.name)),
+      btn(T.nickChange, rename),
       btn(T.logout, async () => { await account.logout(); location.reload(); }),
       btn(T.erase, async () => {
         if (!await ask(T.eraseText, T.eraseOk)) return;
@@ -74,7 +92,7 @@ function back(){
 if (active){
   $("#app").insertBefore(layer, $("#toast"));
   $(".links").append(btn(T.settings, settings, "lk"));
-  window.choirApp = {login, back, isBlocked:id => !!id && account.isBlocked(id), async block(part, name){
+  window.choirApp = {login, back, resetName:account.resetName, isBlocked:id => !!id && account.isBlocked(id), async block(part, name){
     if (!await ask(T.blockText.replace("{name}", name || strings.maker.someone).replace("{report}", account.me ? T.blockReport : ""), T.blockOk)) return false;
     await account.block(part.userId, name); track("block"); toast(T.blockDone); return true;
   }};

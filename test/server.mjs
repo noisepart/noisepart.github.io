@@ -14,12 +14,22 @@ ok("같은 사람은 같은 계정", (await join("a")).me.userId === A.me.userId
 ok("로그인 없이 공개 막기", (await call("POST", "/entries/songs", null, {value:song()})).s === 401);
 for (const [n, v] of [["없는 이웃", {...song(), buildings:[{n:[[1,1,"dragon",1,"n"]]}]}], ["제목 밖 번호", {...song(), title:[99,0]}], ["한 박자 4음", {...song(), buildings:[{n:[1,2,3,4].map(f => [1,f,"cat",1,"n"])}]}], ["혼자 4동", song(null, 4)], ["5동", song(1, 5)]])
   ok("잘못된 노래 막기: " + n, (await call("POST", "/entries/songs", A.token, {value:v})).code === "BAD_REQUEST");
+const nick = (t, name) => call("POST", "/me/name", t, {name}), N = "바삭한이웃" + String(run).slice(-5);
+for (const x of ["", "가", "열두글자를넘기는아주긴이름", "ㅋㅋㅋ", "<b>굵게", "12345", "a@b.com", "줄\u200b바꿈"]) ok("닉네임 모양 막기: " + x, (await nick(A.token, x)).code === "NAME_SHAPE");
+for (const x of ["시 발", "시1발", "FuCk you", "sh1t", "합창단 관리인", "운영자님", "Admin"]) ok("닉네임 말 막기: " + x, (await nick(A.token, x)).code === "NAME_BAD");
+ok("로그인 없이 닉네임 막기", (await nick(null, "아무개")).s === 401);
 ok("너무 큰 자료 막기", (await call("POST", "/entries/songs", A.token, {value:"x".repeat(30000)})).code === "TOO_LARGE");
 const s1 = await call("POST", "/entries/songs", A.token, {value:{...song(), evil:"<script>"}});
 ok("공개", s1.ok && !("evil" in s1.entry.value));
 ok("2초 안에 또 올리기 막기", (await call("POST", "/entries/songs", A.token, {value:song()})).code === "RATE");
 const s2 = await call("POST", "/entries/songs", B.token, {value:song(s1.entry.id, 2)});
 ok("이어 붙이기", s2.ok);
+const r0 = (await call("GET", "/sync?list=songs&since=1")).rev, nk = await nick(A.token, "  " + N + " ");
+ok("닉네임 바꾸기", nk.ok && nk.me.name === N && (await call("GET", "/me", A.token)).me.name === N, JSON.stringify(nk));
+const ch = await call("GET", "/sync?list=songs&since=" + r0); ok("공개한 노래의 이름도 바뀌고 변경으로 전해짐", ch.entries.length === 1 && ch.entries[0].id === s1.entry.id && ch.entries[0].name === N && ch.entries[0].userId === A.me.userId, JSON.stringify(ch).slice(0, 160));
+ok("남이 쓰는 닉네임 막기", (await nick(B.token, N)).code === "NAME_TAKEN"); ok("같은 이름이면 그대로", (await nick(A.token, N)).ok);
+const many = []; for (let i = 0; i < 5; i++) many.push((await nick(A.token, N.slice(0, 5) + "가나다라마"[i] + String(run).slice(-5))).code || "ok"); ok("하루 다섯 번까지", many.join() === "ok,ok,ok,ok,NAME_LATER", many.join());
+ok("닉네임 초기화는 관리자만", (await call("POST", `/names/${A.me.userId}/reset`, B.token)).code === "NOT_ALLOWED");
 ok("남의 노래 지우기 막기", (await call("DELETE", "/entries/songs/" + s1.entry.id, B.token)).code === "NOT_ALLOWED");
 const rp = await call("POST", "/entries/reports", B.token, {value:{o:String(s1.entry.id), k:0}}); await wait(2100);
 const rp2 = await call("POST", "/entries/reports", B.token, {value:{o:String(s1.entry.id), k:0}});
@@ -32,7 +42,7 @@ await wait(15500);
 const last = (await call("GET", "/sync?list=songs&since=0")).rev;
 ok("계정 지우기", (await call("DELETE", "/me", A.token)).ok && (await call("GET", "/me", A.token)).s === 401);
 const d = await call("GET", `/sync?list=songs&since=${last}`);
-ok("지운 노래만 바뀐 것으로 받음", d.entries.length === 1 && d.entries[0].gone && d.entries[0].id === s1.entry.id && !JSON.stringify(d).includes(A.me.name));
+ok("지운 노래만 바뀐 것으로 받음", d.entries.length === 1 && d.entries[0].gone && d.entries[0].id === s1.entry.id && !JSON.stringify(d).includes(N.slice(0, 5)));
 ok("서버가 새로 만들어지면 처음부터", (await call("GET", "/sync?list=songs&since=999999")).reset === true);
 // 사용 기록
 const did = "a".repeat(24), ev = (b) => fetch(API + "/api/events", {method:"POST", body:JSON.stringify(b)});

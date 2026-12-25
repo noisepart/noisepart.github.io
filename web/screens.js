@@ -35,7 +35,7 @@ export async function openList(next, keep){
   $("#listTitle").textContent = S.list[view.type];
   if (!keep && view.type !== "branch") songs.resetSongs();
   await songs.loadMe();
-  if (view.type === "news" || view.type === "reports") await songs.loadEverything();
+  if (["news","reports","joined"].includes(view.type)) await songs.loadEverything();
   else if (songs.feed.next === undefined){ await songs.loadMore(); await songs.loadMore(); }
   if (view.type === "reports") await songs.loadModeration(true);
   if (run !== listRun || app.screen() !== "list") return;
@@ -51,7 +51,9 @@ export function renderList(){
   const body = $("#listBody"), top = body.scrollTop;
   body.textContent = "";
   const offline = !songs.hasShared() || songs.feed.failed;
+  if (view.type === "feed" || view.type === "joined") body.append(tabs());
   if (view.type === "feed") renderFeed(body, offline);
+  else if (view.type === "joined") renderJoined(body, offline);
   else if (view.type === "branch"){
     const list = songs.branchesOf(view.song.id);
     body.append(el("h2", "", titleOf(view.song.title)));
@@ -66,7 +68,28 @@ export function renderList(){
   body.scrollTop = top;
 }
 
-function renderFeed(body, offline){
+function tabs(){
+  const t = el("div", "ltabs");
+  t.setAttribute("role", "group"); t.setAttribute("aria-label", S.list.tabs);
+  for (const [type, text] of [["feed", S.list.tabAll], ["joined", S.list.tabJoined]]){
+    const b = button(text, () => { if (view.type !== type){ track("list_tab", {k:type}); openList({type}); } });
+    b.setAttribute("aria-pressed", view.type === type); t.append(b);
+  }
+  return t;
+}
+function renderJoined(body, offline){
+  draftCard(body);
+  if (!songs.loggedIn()){
+    body.append(el("p", "note", S.list.needLogin));
+    if (window.choirApp) body.append(button(S.app2.login, async () => { if (await window.choirApp.login()) openList({type:"joined"}); }, "wide"));
+    return;
+  }
+  if (offline) body.append(el("p", "note", S.list.offline));
+  const list = songs.myJoined();
+  if (!list.length && !offline) body.append(el("p", "note", S.list.noJoined));
+  for (const s of list) body.append(card(s));
+}
+function draftCard(body){
   const chain = app.state.chain;
   // 이미 공개했거나 아직 아무도 들이지 않은 노래는 이어 하라고 하지 않는다
   if (chain && !chain.published && hasNotes([chain.grid])){
@@ -74,6 +97,9 @@ function renderFeed(body, offline){
     c.append(el("h3", "", S.list.draft), el("p", "", titleOf(chain.src.title)), button(S.list.resume, () => app.resumeChain(), "go"));
     body.append(c);
   }
+}
+function renderFeed(body, offline){
+  draftCard(body);
   if (offline) body.append(el("p", "note", S.list.offline));
   const free = s => s.buildings.length < FULL_SONG && !s.mine && !songs.branchesOf(s.id).length;
   const waiting = songs.feed.songs.filter(free).slice(0, 3);
@@ -150,6 +176,13 @@ function reportCard(key){
     if (!song){ h.textContent = fill(S.review.which, {title:S.maker.moved, n:k + 1}); return; }
     h.textContent = fill(S.review.which, {title:titleOf(song.title), n:k + 1});
     if (src) makerName({seed:src.seed, entry:src.entry}, who); else makerName({moved:true}, who);
+    const uid = src && !src.seed && src.entry && src.entry.userId;
+    if (window.choirApp && uid) btns.append(button(S.app2.nickReset, async () => {
+      if (!await ask(fill(S.app2.nickResetText, {name:src.entry.name || S.maker.someone}), S.app2.nickReset)) return;
+      const r = await window.choirApp.resetName(uid);
+      toast(r.ok ? S.app2.nickResetDone : errorText(r.code));
+      if (r.ok && app.screen() === "list" && view.type === "reports") openList({type:"reports"});
+    }));
     btns.prepend(button(S.review.listen, () => openSong(song, {back, reveal:true}), "go"));
   });
   for (const code of songs.DECISIONS){

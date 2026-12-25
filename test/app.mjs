@@ -26,8 +26,21 @@ const first = B.locator('#listBody .card:not([data-id^="seed"])').first(); ok("�
 await first.getByRole("button", {name:"이어 붙이기"}).click(); await B.waitForSelector("#prevStrip:not([hidden])"); await tap(B, 1, 1); await tap(B, 4, 4);
 await B.click("#publishBtn"); await login(B); await agree(B); ok("이어 붙여 공개", await B.locator("#rows li").count() === 2);
 await B.waitForTimeout(500); await B.screenshot({path:shots + "song.png"});
+// 내가 이어 붙인 노래만 보기
+await B.evaluate(() => window.choirApp.back()); if (await B.locator("#make").isVisible()) await B.evaluate(() => window.choirApp.back()); await feed(B); const every = await B.locator("#listBody .card").count();
+await B.getByRole("button", {name:"내가 이어 붙인 노래"}).click(); await B.waitForTimeout(700); await B.screenshot({path:shots + "joined.png"});
+ok("내가 이어 붙인 노래만 보임", await B.locator("#listBody .card").count() === 1 && every > 3 && (await B.locator("#listBody .card").textContent()).includes("2동"), await B.locator("#listBody").innerText());
+await B.locator("#listBody .card").getByRole("button", {name:"듣기"}).click(); await B.waitForSelector("#rows li"); await B.evaluate(() => window.choirApp.back()); await B.waitForTimeout(500);
+ok("듣고 돌아오면 모아 보기 그대로", await B.locator('.ltabs [aria-pressed="true"]').textContent() === "내가 이어 붙인 노래" && await B.locator("#listBody .card").count() === 1);
+await B.getByRole("button", {name:"모두 보기"}).click(); await B.waitForFunction(() => document.querySelectorAll("#listBody .card").length > 3); ok("모두 보기로 돌아감", true); await B.screenshot({path:shots + "feed.png"}); await B.evaluate(() => window.choirApp.back());
+// 닉네임
+const nick = "바삭한 " + String(run).slice(-4); await B.getByRole("button", {name:"설정"}).click(); await B.getByRole("button", {name:"닉네임 바꾸기"}).click(); await B.screenshot({path:shots + "nick.png"});
+await B.fill(".nick", "운영자"); await B.click(".applayer .sm.wide >> nth=0"); await B.waitForSelector(".small.bad"); ok("쓸 수 없는 닉네임 안내", (await B.textContent(".small.bad")).includes("쓸 수 없는 말"));
+await B.fill(".nick", nick); await B.keyboard.press("Enter"); await B.waitForFunction(n => document.querySelector(".applayer .box").textContent.includes(n + " 님"), nick); ok("닉네임을 바꾸면 설정에 보임", true); await B.screenshot({path:shots + "settings-in.png"});
+await B.evaluate(() => window.choirApp.back()); await feed(B); await B.getByRole("button", {name:"내가 이어 붙인 노래"}).click(); await B.waitForTimeout(700); ok("내 노래의 이름도 바로 바뀜", (await B.locator("#listBody .card").textContent()).includes(nick)); await B.evaluate(() => window.choirApp.back());
 await A.waitForTimeout(15500); await A.reload(); await ready(A); await A.waitForSelector("#newsBtn .num:not([hidden])", {timeout:8000}).catch(() => {});
-ok("A에게 새 소식 1개", (await A.textContent("#newsBtn .num")) === "1");
+const num = await A.textContent("#newsBtn .num"); await A.click("#newsBtn"); await A.waitForSelector("#listBody .card"); await A.waitForTimeout(300); ok("다른 사람 화면에도 새 닉네임", (await A.textContent("#listBody .card")).includes(nick), await A.textContent("#listBody .card")); await A.evaluate(() => window.choirApp.back());
+ok("A에게 새 소식 1개", num === "1");
 await A.click("#newsBtn"); await A.waitForSelector("#listBody .card"); await A.locator("#listBody .card").first().getByRole("button", {name:"듣기"}).click();
 await A.waitForSelector("#rows li:nth-child(2) button"); await A.locator("#rows li").nth(1).getByRole("button", {name:"차단"}).click(); await A.click("#dialogOk"); await A.waitForTimeout(900);
 ok("차단하면 그 동이 가려짐", (await A.locator("#rows li").nth(1).textContent()).includes("가려진"));
@@ -42,7 +55,7 @@ await B.route("**/choir/**", r => r.abort()); await B.reload(); await ready(B); 
 ok("서버가 안 돼도 받아 둔 노래가 보임", await B.locator('#listBody .card:not([data-id^="seed"])').count() > 0); await B.unroute("**/choir/**");
 await A.getByRole("button", {name:"설정"}).click(); await A.getByRole("button", {name:"계정 지우기"}).click(); await A.click("#dialogOk"); await A.waitForNavigation().catch(() => {}); await ready(A);
 ok("계정 지운 뒤 로그아웃되고 만들던 노래는 남음", await A.evaluate(() => JSON.parse(localStorage.getItem("choir.session")) === null) && (await A.textContent("#startBtn")).includes("이어서"));
-const C = await open("C"); await C.route("**/choir/sync**", () => {}); const t0 = Date.now(); await C.click("#joinBtn");
+const C = await open("C"); await C.click("#joinBtn"); await C.waitForSelector(".ltabs"); await C.waitForTimeout(500); await C.getByRole("button", {name:"내가 이어 붙인 노래"}).click(); await C.waitForTimeout(600); ok("로그인 전에는 로그인 안내", (await C.textContent("#listBody")).includes("로그인하면")); await C.screenshot({path:shots + "joined-guest.png"}); await C.reload(); await ready(C); await C.route("**/choir/sync**", () => {}); const t0 = Date.now(); await C.click("#joinBtn");
 await C.waitForFunction(() => document.querySelectorAll("#listBody .card").length > 3, null, {timeout:20000}).catch(() => {}); const took = Date.now() - t0;
 ok("서버가 답하지 않아도 시작 노래가 10초 안에 보임", took < 10000, (took / 1000).toFixed(1) + "초");
 await b.close(); process.exit(bad ? 1 : 0);

@@ -1,7 +1,7 @@
 // 익명 사용 기록. 날짜별 횟수만 쌓는다. 모양은 리포트 사이트 공통 형식(오늘도 당구, 천 마리 학)과 같다
 import {DurableObject} from "cloudflare:workers";
 export const EVENTS = ["open", "screen", "game_start", "resume", "game_end", "listen", "song_open", "session", "neighbor", "length",
-  "publish_open", "publish_fail", "song_delete", "report", "block", "login", "st_save", "sound_fail", "client_error"];
+  "publish_open", "publish_fail", "song_delete", "report", "block", "login", "rename", "list_tab", "st_save", "sound_fail", "client_error"];
 const KNOWN = new Set(EVENTS), PLATS = ["pogl", "ios", "android", "web"], KEEP = 400;
 const dim = (v, max = 16) => typeof v === "string" && /^[A-Za-z0-9._-]*$/.test(v) ? v.slice(0, max) : typeof v === "string" ? v.replace(/[^A-Za-z0-9.-]/g, "-").slice(0, max) : "";
 export function parseBatch(b){

@@ -129,6 +129,19 @@ export const account = {
     if (r.ok) await setSession({token:r.token, me:r.me});
     return r;
   },
+  async rename(name){
+    const r = await call("POST", "/me/name", {name});
+    if (r.ok && session){
+      session.me = r.me; await store.set("choir.session", JSON.stringify(session));
+      for (const e of mirror("songs").map.values()) if (e.userId === uid()) e.name = r.me.name;
+    }
+    return r;
+  },
+  async resetName(id){
+    const r = await call("POST", `/names/${id}/reset`);
+    if (r.ok) for (const e of mirror("songs").map.values()) if (e.userId === id) e.name = r.name;
+    return r;
+  },
   async logout(){ await call("POST", "/auth/logout"); await setSession(null); },
   async erase(){
     const r = await call("DELETE", "/me");

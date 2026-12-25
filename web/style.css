@@ -315,3 +315,10 @@ button:focus-visible{outline:3px solid #5ff0dc;outline-offset:1px;z-index:5}
 /* 화면이 상태 표시줄 뒤까지 차는 휴대폰에서 달과 별이 단추와 겹치지 않게 그만큼 내린다 */
 .bg>circle{transform:translateY(env(safe-area-inset-top))}
 .applayer .apple::before{content:"\F8FF";font-family:-apple-system,system-ui;margin-right:6px}
+/* 목록 고르기, 닉네임 */
+.ltabs{display:flex;gap:8px;margin-bottom:12px}
+.ltabs .sm{flex:1 1 0;min-width:0;min-height:44px;font-size:15px;padding:6px 8px;background:#fff}
+.ltabs .sm[aria-pressed="true"]{background:#ffd93d}
+.applayer.typing{align-items:flex-start}
+.nick{font:inherit;font-size:18px;color:#1c1238;background:#fff;border:2.5px solid #1c1238;border-radius:12px;padding:10px 12px;width:100%;box-sizing:border-box;text-align:center;user-select:text;-webkit-user-select:text}
+.applayer .small.bad{color:#c01f45}

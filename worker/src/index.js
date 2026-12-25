@@ -4,6 +4,7 @@ import {strings as S} from "../../web/strings.js";
 import {verifyIdToken, appleRefresh, appleRevoke} from "./auth.js";
 import {page} from "./pages.js";
 import {ChoirStats, parseBatch} from "./stats.js";
+import {checkName} from "./names.js";
 export {ChoirStats};
 
 const LISTS = ["songs", "reports", "creator:review"], SYNC_PAGE = 500;
@@ -15,7 +16,7 @@ const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")
 const sha = async t => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
 const random = n => hex(crypto.getRandomValues(new Uint8Array(n)));
 const pick = a => a[crypto.getRandomValues(new Uint32Array(1))[0] % a.length];
-// 이름은 정해진 낱말로만 만든다 (욕설을 거를 필요가 없음)
+// 처음 이름은 정해진 낱말로 만든다. 직접 바꾼 이름은 names.js가 검사한다
 const MOODS = ["졸린","신나는","수상한","따뜻한","느긋한","명랑한","씩씩한","조용한","배고픈","부지런한","엉뚱한","다정한"];
 const makeName = () => `${pick(MOODS)} ${pick(Object.values(S.name))} ${pick(Array.from({length:900}, (_, i) => i + 100))}`;
 
@@ -137,6 +138,38 @@ async function deleteMe(req, env){
   return reply({ok:true});
 }
 
+/* 닉네임. 이미 공개한 노래의 이름도 함께 바꾸고, 바뀐 것으로 알린다 */
+const NAMES_A_DAY = 5, today = () => Math.floor((Date.now() + 9 * 36e5) / DAY);
+async function applyName(env, id, name, day, count){
+  const {results} = await env.DB.prepare("SELECT id FROM entries WHERE user_id = ? AND list = 'songs' AND deleted = 0").bind(id).all();
+  await env.DB.batch([env.DB.prepare("UPDATE users SET name = ?, name_day = ?, name_count = ? WHERE id = ?").bind(name, day, count, id),
+    ...results.map(r => env.DB.prepare("UPDATE entries SET name = ?1, rev = (SELECT max(rev) + 1 FROM entries WHERE list = 'songs') WHERE id = ?2 AND deleted = 0").bind(name, r.id))]);
+}
+async function rename(req, env){
+  const u = await userOf(req, env);
+  if (!u) return no("LOGIN_REQUIRED", 401);
+  if (u.banned) return no("NOT_ALLOWED", 403);
+  const v = checkName((await readBody(req)).name);
+  if (v.code) return no(v.code);
+  if (v.name === u.name) return reply({ok:true, me:publicMe(u)});
+  const now = today(), h = await env.DB.prepare("SELECT name_day, name_count FROM users WHERE id = ?").bind(u.id).first();
+  const count = h.name_day === now ? h.name_count : 0;
+  if (h.name_day > now || count >= NAMES_A_DAY) return no("NAME_LATER", 429);
+  if (await env.DB.prepare("SELECT 1 FROM users WHERE name = ? COLLATE NOCASE AND id <> ?").bind(v.name, u.id).first()) return no("NAME_TAKEN", 409);
+  await applyName(env, u.id, v.name, now, count + 1);
+  return reply({ok:true, me:publicMe({...u, name:v.name})});
+}
+// 관리자만: 나쁜 닉네임을 낱말 이름으로 되돌리고 30일 동안 못 바꾸게 한다
+async function resetName(req, env, id){
+  const u = await userOf(req, env);
+  if (!u) return no("LOGIN_REQUIRED", 401);
+  if (!u.creator) return no("NOT_ALLOWED", 403);
+  if (!await env.DB.prepare("SELECT 1 FROM users WHERE id = ?").bind(id).first()) return no("NOT_FOUND", 404);
+  const name = makeName();
+  await applyName(env, id, name, today() + 30, 0);
+  return reply({ok:true, name});
+}
+
 const stats = env => env.STATS.get(env.STATS.idFromName("all"));
 async function ingest(req, env){
   const text = await req.text();
@@ -178,6 +211,8 @@ export default {
         await env.DB.prepare("DELETE FROM sessions WHERE hash = ?").bind(await sha(t)).run();
         return reply({ok:true});
       }
+      if (req.method === "POST" && path === "/me/name") return await rename(req, env);
+      if (req.method === "POST" && (m = /^\/names\/(u[0-9a-f]{20})\/reset$/.exec(path))) return await resetName(req, env, m[1]);
       if (req.method === "DELETE" && path === "/me") return await deleteMe(req, env);
       if (req.method === "POST" && (m = /^\/entries\/([a-z:]+)$/.exec(path)) && LISTS.includes(m[1])) return await post(req, env, m[1]);
       if (req.method === "DELETE" && (m = /^\/entries\/([a-z:]+)\/(\d{1,15})$/.exec(path)) && LISTS.includes(m[1])) return await remove(req, env, m[1], Number(m[2]));

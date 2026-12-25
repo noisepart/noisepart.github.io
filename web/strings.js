@@ -1,10 +1,15 @@
 export const strings = {
   app: { title: "소음 합창단" },
   app2: {
-    login: "로그인", loginWhy: "노래를 공개하고 이웃과 이어 붙이려면 로그인해 주세요. 이름은 자동으로 지어 드려요",
+    login: "로그인", loginWhy: "노래를 공개하고 이웃과 이어 붙이려면 로그인해 주세요. 닉네임은 자동으로 지어 드리고, 설정에서 바꿀 수 있어요",
     noLogin: "로그인을 준비하고 있어요. 만든 노래는 그대로 둘게요", loginFail: "로그인하지 못했어요. 다시 해 주세요",
     apple: "Apple로 계속하기", google: "Google로 계속하기", dev: "시험용 로그인",
     agree1: "만 13세 이상이며 ", terms: "이용약관", agree2: "과 ", privacy: "개인정보처리방침", agree3: "에 동의해요",
+    nick: "닉네임", nickChange: "닉네임 바꾸기", nickSave: "바꾸기", nickDone: "이제 {name} 님이에요",
+    nickRule: "한글, 영문, 숫자로 2~12자. 공개한 노래의 이름도 함께 바뀌어요",
+    NAME_SHAPE: "한글, 영문, 숫자로 2~12자까지 쓸 수 있어요", NAME_BAD: "쓸 수 없는 말이 들어 있어요", NAME_TAKEN: "다른 이웃이 쓰고 있는 닉네임이에요",
+    NAME_LATER: "지금은 더 바꿀 수 없어요. 하루에 다섯 번까지 바꿀 수 있어요", LOGIN_REQUIRED: "다시 로그인해 주세요",
+    nickReset: "닉네임 초기화", nickResetText: "{name} 님의 닉네임을 자동 이름으로 되돌릴까요? 30일 동안 바꿀 수 없어요", nickResetDone: "닉네임을 되돌렸어요",
     hello: "반가워요, {name} 님", settings: "설정", signedIn: "{name} 님", logout: "로그아웃", erase: "계정 지우기",
     eraseText: "계정과 공개한 노래를 지울까요? 이웃이 이어 붙인 노래에는 음만 남고, 되돌릴 수 없어요", eraseOk: "모두 지우기",
     blocked: "차단한 이웃", noBlocked: "차단한 이웃이 없어요", unblock: "차단 풀기", block: "차단",
@@ -67,7 +72,9 @@ export const strings = {
     QUOTA: "노래는 한 사람이 50곡까지 올릴 수 있어요. 지난 노래를 지워 주세요", NOT_ALLOWED: "할 수 없는 일이에요"
   },
   list: {
-    feed: "옆 동 노래", branch: "다른 갈래", news: "내 동 소식", reports: "신고 모음", back: "뒤로",
+    feed: "옆 동 노래", joined: "옆 동 노래", tabs: "노래 고르기", tabAll: "모두 보기", tabJoined: "내가 이어 붙인 노래",
+    noJoined: "아직 이어 붙여 공개한 노래가 없어요. 모두 보기에서 마음에 드는 노래에 붙여 보세요", needLogin: "로그인하면 내가 이어 붙인 노래를 모아 볼 수 있어요",
+    branch: "다른 갈래", news: "내 동 소식", reports: "신고 모음", back: "뒤로",
     waiting: "이웃을 기다리는 노래", latest: "새로 올라온 노래", starters: "처음부터 있는 노래",
     more: "더 보기", loading: "불러오는 중…", offline: "공개된 노래를 지금은 불러올 수 없어요. 처음부터 있는 노래는 들을 수 있어요",
     noLatest: "아직 올라온 노래가 없어요", noBranch: "아직 다른 갈래가 없어요",

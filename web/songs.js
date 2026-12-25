@@ -75,6 +75,7 @@ export const feed = {songs:[], next:undefined, done:false, failed:false};
 const single = new Map();        // id → 노래 | null(지워짐)
 export function resetSongs(){
   feed.songs = []; feed.next = undefined; feed.done = false; feed.failed = false; single.clear(); loading = null;
+  if (window.choirApp) names.clear();          // 앱에서는 닉네임이 바뀔 수 있다
 }
 let loading = null;
 export function loadMore(){
@@ -103,6 +104,8 @@ export async function loadEverything(){
   return true;
 }
 export const branchesOf = id => feed.songs.filter(s => s.from === id);
+// 내가 이어 붙여 공개한 노래 (새것부터)
+export const myJoined = () => feed.songs.filter(s => s.mine && s.from);
 export const myNews = () => {
   const mine = new Set(feed.songs.filter(s => s.mine).map(s => s.id));
   return feed.songs.filter(s => !s.mine && s.from && mine.has(s.from));
