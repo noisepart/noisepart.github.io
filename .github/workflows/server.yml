@@ -46,5 +46,8 @@ jobs:
       - name: 시험 메일
         if: inputs.mail
         run: |
-          sleep 5; R=$(curl -sS -X POST -H "Authorization: Bearer $STATS_KEY" https://api.ohsangplay.com/choir/api/mail-test); echo "$R"
+          for i in $(seq 1 8); do   # 새 서버가 퍼질 때까지 잠깐 NOT_FOUND가 올 수 있다
+            sleep 5; R=$(curl -sS -X POST -H "Authorization: Bearer $STATS_KEY" https://api.ohsangplay.com/choir/api/mail-test); echo "$R"
+            [ "$(echo "$R" | jq -r .code)" = NOT_FOUND ] || break
+          done
           if [ "$(echo "$R" | jq -r .ok)" = true ]; then echo "::notice title=시험 메일::보냈어요"; else echo "::error title=시험 메일::$(echo "$R" | jq -r '"\(.code) \(.message)"')"; exit 1; fi
