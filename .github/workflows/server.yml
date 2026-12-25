@@ -28,6 +28,9 @@ jobs:
       - name: 기록 보기 비밀번호
         if: env.STATS_KEY != ''
         run: printf '%s' "$STATS_KEY" | npx wrangler secret put STATS_KEY -c worker/wrangler.toml
+      - name: 애플 로그인 키 확인
+        if: env.APPLE_SIGNIN_P8 != '' || env.APPLE_SIGNIN_KEY_ID != ''
+        run: node app/scripts/apple-key-check.mjs
       - name: 애플 탈퇴 연동 키 (있을 때)
         if: env.APPLE_SIGNIN_P8 != '' && env.APPLE_SIGNIN_KEY_ID != '' && env.APPLE_TEAM_ID != ''
         run: |

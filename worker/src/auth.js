@@ -36,7 +36,7 @@ export async function verifyIdToken(p, token, env, getKey = keyFor){
   return good ? {sub:String(body.sub), aud:body.aud} : null;
 }
 /* 애플은 계정을 지울 때 토큰도 취소하라고 한다. 키가 없으면 건너뛴다 */
-async function appleSecret(env, client){
+export async function appleSecret(env, client){
   if (!env.APPLE_TEAM_ID || !env.APPLE_KEY_ID || !env.APPLE_KEY_P8) return null;
   const pem = b64(env.APPLE_KEY_P8.replace(/-----[^-]+-----/g, "").replace(/\s/g, ""));
   const alg = {name:"ECDSA", namedCurve:"P-256", hash:"SHA-256"};
