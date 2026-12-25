@@ -7,6 +7,9 @@ jobs:
     env:
       VERSION_CODE: ${{ github.run_number }}
       GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+      ADMOB_ANDROID_APP_ID: ${{ vars.ADMOB_ANDROID_APP_ID }}
+      ADMOB_ANDROID_HOME_ID: ${{ vars.ADMOB_ANDROID_HOME_ID }}
+      ADMOB_ANDROID_LIST_ID: ${{ vars.ADMOB_ANDROID_LIST_ID }}
       HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
@@ -38,7 +41,8 @@ jobs:
           SIGN=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
           SHA=$("$SIGN" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -m1 'SHA-1' | awk '{print toupper($NF)}' | sed 's/../&:/g; s/:$//')
           echo "RESULT SHA-1 $SHA"; echo "RESULT 구글 로그인 ID ${GOOGLE_WEB_CLIENT_ID:-없음}"
-          { echo "업로드 키로 서명했어요. 패키지명 \`com.ohsang.play.noisepart\`"; echo; echo "업로드 키 SHA-1: \`$SHA\`"; echo; echo "구글 웹 클라이언트 ID: ${GOOGLE_WEB_CLIENT_ID:-없음 (로그인 준비 중으로 나옴)}"; } >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$ADMOB_ANDROID_APP_ID" ]; then echo "::warning title=광고::테스트 광고로 만들었어요. 스토어에 올리지 마세요"; fi
+          { echo "광고: $([ -n "$ADMOB_ANDROID_APP_ID" ] && echo 실제 || echo "테스트 (스토어에 올리지 마세요)")"; echo; echo "업로드 키로 서명했어요. 패키지명 \`com.ohsang.play.noisepart\`"; echo; echo "업로드 키 SHA-1: \`$SHA\`"; echo; echo "구글 웹 클라이언트 ID: ${GOOGLE_WEB_CLIENT_ID:-없음 (로그인 준비 중으로 나옴)}"; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: noisepart-android-${{ github.run_number }}

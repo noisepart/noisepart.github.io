@@ -1,7 +1,7 @@
 // 익명 사용 기록. 모았다가 묶어서 보내고, 못 보내면 버린다 (게임에는 영향 없음).
 // 이름, 계정, 악보는 보내지 않는다. 기기 번호는 여기서 만든 무작위 값이다. 이벤트 목록은 서버의 stats.js와 같아야 한다.
 const conf = window.CHOIR || {}, API = (conf.api || "https://api.ohsangplay.com/choir") + "/api/events";
-const PLAT = window.choirNative ? window.choirNative.platform : window.CHOIR ? "web" : "pogl", VER = "1.0.0";
+const PLAT = window.choirNative ? window.choirNative.platform : window.CHOIR ? "web" : "pogl", VER = "1.1.0";
 const FLUSH = 20000, MAX = 40;
 const off = navigator.webdriver && !conf.trackTest;          // 자동 검사 프로그램의 접속은 세지 않는다
 let did = "", since = "d0", queue = [], timer = 0;

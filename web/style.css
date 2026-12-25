@@ -322,3 +322,9 @@ button:focus-visible{outline:3px solid #5ff0dc;outline-offset:1px;z-index:5}
 .applayer.typing{align-items:flex-start}
 .nick{font:inherit;font-size:18px;color:#1c1238;background:#fff;border:2.5px solid #1c1238;border-radius:12px;padding:10px 12px;width:100%;box-sizing:border-box;text-align:center;user-select:text;-webkit-user-select:text}
 .applayer .small.bad{color:#c01f45}
+/* 배너 광고 자리 (앱의 첫 화면과 목록). 배너는 휴대폰이 이 위에 띄운다. 단추와 붙지 않게 8px 띄운다 */
+.adbar{--ads:calc(var(--adh,60px) + 8px + env(safe-area-inset-bottom))}
+.adbar #home,.adbar #list{bottom:var(--ads)}
+.adbar::after{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--ads);background:#1c1238}
+.adbar #home .pn{padding-bottom:14px}.adbar .scroll{padding-bottom:16px}
+@media (max-height:700px) and (orientation:portrait){.adbar #home .pn{padding-bottom:11px}}

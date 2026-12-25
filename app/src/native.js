@@ -3,11 +3,30 @@ import {Capacitor} from "@capacitor/core";
 import {App} from "@capacitor/app";
 import {Preferences} from "@capacitor/preferences";
 import {SocialLogin} from "@capgo/capacitor-social-login";
+import {AdMob} from "@capacitor-community/admob";
 if (Capacitor.isNativePlatform()){
   const platform = Capacitor.getPlatform();
   let ready;
+  const unit = (typeof ADS === "undefined" ? {} : ADS)[platform];          // build.mjs가 넣는다
+  const ads = unit && {
+    // 13살부터 쓰는 앱이라 맞춤형이 아닌 광고(npa)와 전체·보호자 지도 등급만 받는다. 그래서 추적 허용도 묻지 않는다
+    async start({size, fail}){
+      await AdMob.addListener("bannerAdSizeChanged", s => size(s && s.height || 0));
+      await AdMob.addListener("bannerAdFailedToLoad", e => { console.warn("배너", JSON.stringify(e)); this.broken = true; fail(); });
+      await AdMob.initialize({initializeForTesting:unit.testing, maxAdContentRating:"ParentalGuidance"});
+      await AdMob.setApplicationMuted({muted:true}).catch(() => {});       // 노래 위로 광고 소리가 나지 않게
+    },
+    now:"", broken:false,
+    async show(place){
+      if (this.now === place && !this.broken) return AdMob.resumeBanner();
+      if (this.now) await AdMob.removeBanner();
+      this.now = place; this.broken = false;
+      await AdMob.showBanner({adId:unit[place], adSize:"ADAPTIVE_BANNER", position:"BOTTOM_CENTER", margin:0, isTesting:unit.testing, npa:true});
+    },
+    hide:() => AdMob.hideBanner()
+  };
   window.choirNative = {
-    platform,
+    platform, ads,
     store:{get:async k => (await Preferences.get({key:k})).value, set:(key, value) => Preferences.set({key, value})},
     onActive:fn => { App.addListener("pause", () => fn(false)); App.addListener("resume", () => fn(true)); },
     onBack:fn => App.addListener("backButton", fn), exit:() => App.exitApp(),

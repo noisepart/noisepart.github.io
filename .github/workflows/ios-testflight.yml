@@ -39,6 +39,9 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+      ADMOB_IOS_APP_ID: ${{ vars.ADMOB_IOS_APP_ID }}
+      ADMOB_IOS_HOME_ID: ${{ vars.ADMOB_IOS_HOME_ID }}
+      ADMOB_IOS_LIST_ID: ${{ vars.ADMOB_IOS_LIST_ID }}
       GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
@@ -87,6 +90,7 @@ jobs:
           npm ci --prefix .. && npm ci && npm run --prefix .. build
           npx cap sync ios
           bash scripts/ios-google.sh
+          if [ -n "$ADMOB_IOS_APP_ID" ]; then /usr/libexec/PlistBuddy -c "Set :GADApplicationIdentifier $ADMOB_IOS_APP_ID" ios/App/App/Info.plist; else echo "::warning title=광고::테스트 광고로 만들었어요. 심사에 제출하지 마세요"; fi
 
       - name: Swift 패키지 받기
         run: |

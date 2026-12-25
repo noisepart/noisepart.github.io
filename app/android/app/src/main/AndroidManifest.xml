@@ -25,6 +25,9 @@
 
         </activity>
 
+        <!-- AdMob 앱 ID: build.gradle이 채운다 (없으면 구글 테스트 ID) -->
+        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${admobAppId}" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -39,4 +42,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- AdMob이 쓰는 광고 ID. Play Console의 광고 ID 답변과 맞춰야 한다 -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
 </manifest>
