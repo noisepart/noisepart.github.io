@@ -40,8 +40,7 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
       ADMOB_IOS_APP_ID: ${{ vars.ADMOB_IOS_APP_ID }}
-      ADMOB_IOS_HOME_ID: ${{ vars.ADMOB_IOS_HOME_ID }}
-      ADMOB_IOS_LIST_ID: ${{ vars.ADMOB_IOS_LIST_ID }}
+      ADMOB_IOS_BANNER_ID: ${{ vars.ADMOB_IOS_BANNER_ID }}
       GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
       BUILD_NUMBER: ${{ github.run_number }}
     steps:

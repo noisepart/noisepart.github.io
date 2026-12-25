@@ -8,8 +8,7 @@ jobs:
       VERSION_CODE: ${{ github.run_number }}
       GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
       ADMOB_ANDROID_APP_ID: ${{ vars.ADMOB_ANDROID_APP_ID }}
-      ADMOB_ANDROID_HOME_ID: ${{ vars.ADMOB_ANDROID_HOME_ID }}
-      ADMOB_ANDROID_LIST_ID: ${{ vars.ADMOB_ANDROID_LIST_ID }}
+      ADMOB_ANDROID_BANNER_ID: ${{ vars.ADMOB_ANDROID_BANNER_ID }}
       HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4

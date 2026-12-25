@@ -16,12 +16,12 @@ if (Capacitor.isNativePlatform()){
       await AdMob.initialize({initializeForTesting:unit.testing, maxAdContentRating:"ParentalGuidance"});
       await AdMob.setApplicationMuted({muted:true}).catch(() => {});       // 노래 위로 광고 소리가 나지 않게
     },
-    now:"", broken:false,
-    async show(place){
-      if (this.now === place && !this.broken) return AdMob.resumeBanner();
-      if (this.now) await AdMob.removeBanner();
-      this.now = place; this.broken = false;
-      await AdMob.showBanner({adId:unit[place], adSize:"ADAPTIVE_BANNER", position:"BOTTOM_CENTER", margin:0, isTesting:unit.testing, npa:true});
+    made:false, broken:false,
+    async show(){          // 첫 화면과 목록이 같은 배너를 이어서 쓴다
+      if (this.made && !this.broken) return AdMob.resumeBanner();
+      if (this.made) await AdMob.removeBanner();
+      this.made = true; this.broken = false;
+      await AdMob.showBanner({adId:unit.banner, adSize:"ADAPTIVE_BANNER", position:"BOTTOM_CENTER", margin:0, isTesting:unit.testing, npa:true});
     },
     hide:() => AdMob.hideBanner()
   };
