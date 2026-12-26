@@ -64,7 +64,7 @@ async function fits(name){
 async function main(){
   sh("logcat -c"); console.log("INFO 안드로이드", sh("getprop ro.build.version.release"), "WebView", sh("dumpsys webviewupdate | grep -i 'current webview package' | head -1"));
   await launch(); await calibrate(); stop(); await launch();
-  ok("첫 화면이 열림", await shown("#home")); shot("1-home"); await fits("첫 화면");
+  ok("첫 화면이 열림", await shown("#home")); const adOn = await until("Number(localStorage.getItem('choir.adh')) > 0", 60000); ok("배너 광고가 뜸 (첫 화면)", adOn, await ev("localStorage.getItem('choir.adh')")); await wait(3000); shot("1-home"); await fits("첫 화면");
   ok("누르기 전에는 소리 장치가 쉬고 있음", !(await ev("!!window.__ctx && __ctx.state === 'running'")));
   await tap(q("#soloBtn")); ok("혼자 만들기로 들어감", await shown("#make"));
   await tap(cell(0, 0)); await wait(900);
@@ -83,7 +83,7 @@ async function main(){
   await ev("window.__peak = 0"); await tap(cell(6, 6)); await wait(900); ok("돌아온 뒤에도 소리가 남", await ev("__ctx.state === 'running' && __peak > 0.005"));
   await back(); ok("뒤로: 만들기 → 첫 화면", await shown("#home"));
   await tap(q("#joinBtn")); ok("서버에서 노래 목록을 받음", await until("document.querySelectorAll('#listBody .card').length >= 5")); await wait(1200);
-  ok("운영 서버와 이어짐", await ev("fetch('https://api.ohsangplay.com/choir/sync?list=songs').then(r => r.ok)")); shot("3-list");
+  ok("운영 서버와 이어짐", await ev("fetch('https://api.ohsangplay.com/choir/sync?list=songs').then(r => r.ok)")); await wait(5000); ok("목록에 배너 자리", await ev("document.querySelector('#app').classList.contains('adbar')")); shot("3-list");
   await tap("document.querySelector('#listBody .card button')"); await until("!document.querySelector('#song').hidden", 6000); ok("노래 듣기 화면", await shown("#song")); await wait(1500); ok("노래가 들림", await ev("__ctx.state === 'running' && __peak > 0.005")); shot("4-song");
   await back(); ok("뒤로: 듣기 → 목록", await shown("#list")); await back(); ok("뒤로: 목록 → 첫 화면", await shown("#home"));
   await tap(byText(".links button", "설정")); ok("설정 열림", await ev("!document.querySelector('.applayer').hidden")); shot("5-settings");

@@ -28,7 +28,7 @@ export const description = `윗집 할아버지, 옆집 고양이, 새벽의 세
 ■ 안내
 · 혼자 만들기와 듣기는 로그인 없이 할 수 있어요. 노래를 공개하거나 이어 붙여 올릴 때만 로그인이 필요해요.
 · 만 13세 이상만 계정을 만들 수 있어요.
-· 광고와 인앱 결제가 없어요.
+· 첫 화면과 노래 목록 아래에 배너 광고가 있어요. 노래를 만들고 들을 때는 광고가 나오지 않아요. 인앱 결제는 없어요.
 · 이메일과 실명은 저장하지 않아요. 계정은 설정에서 바로 지울 수 있어요.
 
 문의: dkwkehd2@gmail.com`;
@@ -57,4 +57,4 @@ Published content consists only of melodies made from built-in sounds, titles ch
 ACCOUNT DELETION
 Home > "설정" (Settings) > "계정 지우기" (Delete account).
 
-The app has no ads, no in-app purchases and no tracking. All sounds are CC0 recordings.`};
+The app shows AdMob banner ads at the bottom of the home screen and the song list only. The ads are non-personalized, and the app does not track users or ask for tracking permission. There are no in-app purchases. All sounds are CC0 recordings.`};
