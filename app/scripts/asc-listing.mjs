@@ -15,6 +15,14 @@ const patch = (type, id, attributes, relationships) => api("PATCH", `/${type}/${
 const done = (n, r) => { if (!r.error) console.log("RESULT 통과", n); };
 const editable = l => l.data.find(x => !["READY_FOR_SALE","READY_FOR_DISTRIBUTION","REPLACED_WITH_NEW_VERSION","REPLACED_WITH_NEW_INFO"].includes(x.attributes.state || x.attributes.appVersionState || x.attributes.appStoreState)) || l.data[0];
 
+// 버전: 공개된 버전뿐이면 새로 만든다. 심사 중이면 건드리지 않는다
+const VERSION = process.env.VERSION || "1.1.0";
+const vers = (await api("GET", `/apps/${APP_ID}/appStoreVersions?limit=10`)).data, st = v => v.attributes.appVersionState || v.attributes.appStoreState;
+console.log("INFO 버전들", vers.map(v => v.attributes.versionString + " " + st(v)).join(", "));
+if (vers.some(v => ["WAITING_FOR_REVIEW","IN_REVIEW","PENDING_DEVELOPER_RELEASE","PENDING_APPLE_RELEASE","PROCESSING_FOR_DISTRIBUTION"].includes(st(v)))){ console.log("RESULT 실패 심사나 출시를 기다리는 버전이 있어서 멈춤"); process.exit(1); }
+if (!vers.some(v => v.attributes.versionString === VERSION || ["PREPARE_FOR_SUBMISSION","DEVELOPER_REJECTED","REJECTED","METADATA_REJECTED","INVALID_BINARY"].includes(st(v))))
+  done("새 버전 " + VERSION, await api("POST", "/appStoreVersions", {data:{type:"appStoreVersions", attributes:{platform:"IOS", versionString:VERSION, releaseType:"MANUAL"}, relationships:{app:{data:{type:"apps", id:APP_ID}}}}}));
+
 // 앱 정보
 const info = editable(await api("GET", `/apps/${APP_ID}/appInfos`));
 const loc = (await api("GET", `/appInfos/${info.id}/appInfoLocalizations`)).data.find(x => x.attributes.locale === "ko");
@@ -23,22 +31,22 @@ const cat = id => ({data:{type:"appCategories", id}});
 done("카테고리", await patch("appInfos", info.id, null, {primaryCategory:cat("GAMES"), primarySubcategoryOne:cat("GAMES_MUSIC"), primarySubcategoryTwo:cat("GAMES_CASUAL"), secondaryCategory:cat("MUSIC")}));
 done("콘텐츠 권한", await patch("apps", APP_ID, {contentRightsDeclaration:"USES_THIRD_PARTY_CONTENT"}));   // CC0 녹음을 쓴다
 
-// 연령 등급: 이용자가 만든 노래와 닉네임이 공개 목록에 보이고, 남의 노래에 이어 붙일 수 있어서 이 둘은 "예". 나이 확인 API는 쓰지 않는다
+// 연령 등급: 이용자가 만든 노래와 닉네임이 공개 목록에 보이고, 남의 노래에 이어 붙일 수 있어서 이 둘은 "예". 배너 광고가 있어 광고도 "예". 나이 확인 API는 쓰지 않는다
 const age = (await api("GET", `/appInfos/${info.id}/ageRatingDeclaration`)).data;
 console.log("INFO 등급 항목", JSON.stringify(age.attributes));
-const YES = ["userGeneratedContent","socialMedia"], YESNO = ["datingAndRelationships","sharedLocation","socialMedia","socialMediaAgeRestricted","advertising","gambling","healthOrWellnessTopics","lootBox","messagingAndChat","parentalControls","ageAssurance","unrestrictedWebAccess","userGeneratedContent"], LEVEL = ["alcoholTobaccoOrDrugUseOrReferences","contests","gamblingSimulated","gunsOrOtherWeapons","medicalOrTreatmentInformation","profanityOrCrudeHumor","sexualContentGraphicAndNudity","sexualContentOrNudity","horrorOrFearThemes","matureOrSuggestiveThemes","violenceCartoonOrFantasy","violenceRealisticProlongedGraphicOrSadistic","violenceRealistic"];
+const YES = ["userGeneratedContent","socialMedia","advertising"], YESNO = ["datingAndRelationships","sharedLocation","socialMedia","socialMediaAgeRestricted","advertising","gambling","healthOrWellnessTopics","lootBox","messagingAndChat","parentalControls","ageAssurance","unrestrictedWebAccess","userGeneratedContent"], LEVEL = ["alcoholTobaccoOrDrugUseOrReferences","contests","gamblingSimulated","gunsOrOtherWeapons","medicalOrTreatmentInformation","profanityOrCrudeHumor","sexualContentGraphicAndNudity","sexualContentOrNudity","horrorOrFearThemes","matureOrSuggestiveThemes","violenceCartoonOrFantasy","violenceRealisticProlongedGraphicOrSadistic","violenceRealistic"];
 const known = k => k in age.attributes;
 const ans = {...Object.fromEntries(YESNO.filter(known).map(k => [k, YES.includes(k)])), ...Object.fromEntries(LEVEL.filter(known).map(k => [k, "NONE"]))};
 done("연령 등급", await patch("ageRatingDeclarations", age.id, ans));
 console.log("INFO 답하지 않은 등급 항목", Object.keys(age.attributes).filter(k => !(k in ans)).join(", "));
 
-// 버전 1.0
+// 버전 글
 const ver = editable(await api("GET", `/apps/${APP_ID}/appStoreVersions?limit=5`));
 const refVer = (await api("GET", `/apps/${REF_APP}/appStoreVersions?limit=1`)).data[0];
-done("버전, 저작권, 수동 출시", await patch("appStoreVersions", ver.id, {versionString:"1.0.0", copyright:refVer.attributes.copyright, releaseType:"MANUAL"}));
+done("버전, 저작권, 수동 출시", await patch("appStoreVersions", ver.id, {versionString:VERSION, copyright:refVer.attributes.copyright, releaseType:"MANUAL"}));
 console.log("INFO 저작권", refVer.attributes.copyright);
 const vl = (await api("GET", `/appStoreVersions/${ver.id}/appStoreVersionLocalizations`)).data.find(x => x.attributes.locale === "ko");
-done("설명, 키워드, 주소", await patch("appStoreVersionLocalizations", vl.id, {description, keywords:ios.keywords, promotionalText:ios.promo, supportUrl:site, marketingUrl:site}));
+done("설명, 키워드, 주소", await patch("appStoreVersionLocalizations", vl.id, {description, keywords:ios.keywords, promotionalText:ios.promo, whatsNew:ios.whatsNew, supportUrl:site, marketingUrl:site}));
 const ref = (await api("GET", `/appStoreVersions/${refVer.id}/appStoreReviewDetail`)).data?.attributes || {}, me = (await api("GET", `/appStoreVersions/${ver.id}/appStoreReviewDetail`, null, true)).data;
 const rv = {contactFirstName:ref.contactFirstName, contactLastName:ref.contactLastName, contactPhone:ref.contactPhone, contactEmail:ref.contactEmail, demoAccountRequired:false, notes:ios.notes};
 console.log("INFO 연락처 칸", Object.entries(rv).slice(0, 4).map(([k, v]) => k + "=" + (v ? "있음" : "없음")).join(" "));

@@ -37,6 +37,7 @@ export const ios = {
   subtitle:"이웃들의 소음으로 만드는 한 곡",
   promo:"할아버지부터 청소기까지, 시끄러운 이웃 11명을 창문에 들여 합창을 만들어 보세요. 옆 동 노래에 내 가락을 이어 붙이면 네 동이 모여 한 곡이 완성돼요.",
   keywords:"음악만들기,작곡,멜로디,비트,리듬,음악게임,노래만들기,합주,오르골,루프,창작,협동,아파트,고양이,강아지,피아노,트럼펫,캐주얼,힐링",
+  whatsNew:"· 첫 화면과 노래 목록 아래에 작은 배너 광고가 들어갔어요. 노래를 만들거나 들을 때는 나오지 않아요.",
   notes:`"Noise Choir" (소음 합창단) is a simple music-making game. The player places noisy neighbors (grandpa, cat, washing machine, etc.) in apartment windows. The row is the pitch and the column is the beat.
 
 HOW TO TEST (no sign-in needed for these)
