@@ -13,17 +13,19 @@ if (Capacitor.isNativePlatform()){
     async start({size, fail}){
       await AdMob.addListener("bannerAdSizeChanged", s => size(s && s.height || 0));
       await AdMob.addListener("bannerAdFailedToLoad", e => { console.warn("배너", JSON.stringify(e)); this.broken = true; fail(); });
+      await AdMob.addListener("bannerAdLoaded", () => { this.loaded = true; if (!this.want) AdMob.hideBanner(); });   // 받는 동안 다른 화면으로 갔으면 다시 숨긴다
       await AdMob.initialize({initializeForTesting:unit.testing, maxAdContentRating:"ParentalGuidance"});
       await AdMob.setApplicationMuted({muted:true}).catch(() => {});       // 노래 위로 광고 소리가 나지 않게
     },
-    made:false, broken:false,
+    made:false, broken:false, loaded:false, want:false,
     async show(){          // 첫 화면과 목록이 같은 배너를 이어서 쓴다
-      if (this.made && !this.broken) return AdMob.resumeBanner();
+      this.want = true;
+      if (this.made && !this.broken) return platform === "ios" && !this.loaded ? undefined : AdMob.resumeBanner();   // 아이폰은 받기 전에는 배너가 화면에 없다. 받으면 저절로 뜬다
       if (this.made) await AdMob.removeBanner();
-      this.made = true; this.broken = false;
+      this.made = true; this.broken = false; this.loaded = false;
       await AdMob.showBanner({adId:unit.banner, adSize:"ADAPTIVE_BANNER", position:"BOTTOM_CENTER", margin:0, isTesting:unit.testing, npa:true});
     },
-    hide:() => AdMob.hideBanner()
+    hide(){ this.want = false; return AdMob.hideBanner(); }
   };
   window.choirNative = {
     platform, ads,

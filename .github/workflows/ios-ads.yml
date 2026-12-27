@@ -17,15 +17,17 @@ jobs:
           mkdir -p shots
           RT=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[]|select(.isAvailable and (.name|startswith("iOS")))]|last|.identifier'); echo "INFO $RT"
           U=$(xcrun simctl create big "iPhone 17 Pro" "$RT"); xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b >/dev/null
-          for K in test real; do
+          for K in test leave real; do
             if [ $K = real ]; then export ADMOB_IOS_APP_ID="$A" ADMOB_IOS_BANNER_ID="$B"; fi
             npm run build | grep 광고; (cd app && npx cap sync ios >/dev/null && bash scripts/ios-google.sh)
+            # leave: 광고를 받는 동안 만들기로 갔다가 25초 뒤 첫 화면으로 돌아온다
+            if [ $K = leave ]; then node -e 'const f="app/ios/App/App/public/index.html",fs=require("fs");fs.writeFileSync(f,fs.readFileSync(f,"utf8").replace("</body>","<script>const t=setInterval(()=>{const b=document.querySelector(\"#soloBtn\");if(b&&!document.querySelector(\"#startBtn\").disabled){clearInterval(t);setTimeout(()=>b.click(),300);setTimeout(()=>document.querySelector(\"#backBtn\").click(),32000)}},50)</script></body>"))'; grep -c backBtn.*32000 app/ios/App/App/public/index.html; fi
             [ $K = real ] && /usr/libexec/PlistBuddy -c "Set :GADApplicationIdentifier $A" app/ios/App/App/Info.plist
             xcodebuild build -project app/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E "error:" build.log | tail; exit 1; }
             xcrun simctl uninstall "$U" com.ohsang.play.noisepart || true
             xcrun simctl install "$U" dd/Build/Products/Debug-iphonesimulator/App.app
             T=$(date '+%Y-%m-%d %H:%M:%S'); xcrun simctl launch "$U" com.ohsang.play.noisepart
-            sleep 12; xcrun simctl io "$U" screenshot shots/$K-1.png; sleep 28; xcrun simctl io "$U" screenshot shots/$K-2.png
+            sleep 25; xcrun simctl io "$U" screenshot shots/$K-1.png; sleep 22; xcrun simctl io "$U" screenshot shots/$K-2.png
             xcrun simctl spawn "$U" log show --start "$T" --style compact --predicate 'process == "App"' > $K.log || true
             grep -iE "bannerView|AdMob|배너|광고|<Google>|GAD|hosting|⚡️.*(warn|error|\[log)" $K.log | cut -c1-420 | head -60 | sed "s/^/LOG $K /"
             xcrun simctl terminate "$U" com.ohsang.play.noisepart || true
