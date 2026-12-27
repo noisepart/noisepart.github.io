@@ -1,0 +1,40 @@
+name: 아이폰 광고 시험
+# 시뮬레이터에서 첫 화면 배너를 띄워 화면과 기록을 남긴다. 시뮬레이터에는 실제 광고 ID로도 테스트 광고만 나온다
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  ads:
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: {node-version: 24}
+      - run: npm ci && npm ci --prefix app
+      - name: 두 가지로 빌드해서 띄우기
+        env: {A: "${{ vars.ADMOB_IOS_APP_ID }}", B: "${{ vars.ADMOB_IOS_BANNER_ID }}"}
+        run: |
+          mkdir -p shots
+          RT=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[]|select(.isAvailable and (.name|startswith("iOS")))]|last|.identifier'); echo "INFO $RT"
+          U=$(xcrun simctl create big "iPhone 17 Pro" "$RT"); xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b >/dev/null
+          for K in test real; do
+            if [ $K = real ]; then export ADMOB_IOS_APP_ID="$A" ADMOB_IOS_BANNER_ID="$B"; fi
+            npm run build | grep 광고; (cd app && npx cap sync ios >/dev/null && bash scripts/ios-google.sh)
+            [ $K = real ] && /usr/libexec/PlistBuddy -c "Set :GADApplicationIdentifier $A" app/ios/App/App/Info.plist
+            xcodebuild build -project app/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E "error:" build.log | tail; exit 1; }
+            xcrun simctl uninstall "$U" com.ohsang.play.noisepart || true
+            xcrun simctl install "$U" dd/Build/Products/Debug-iphonesimulator/App.app
+            T=$(date '+%Y-%m-%d %H:%M:%S'); xcrun simctl launch "$U" com.ohsang.play.noisepart
+            sleep 12; xcrun simctl io "$U" screenshot shots/$K-1.png; sleep 28; xcrun simctl io "$U" screenshot shots/$K-2.png
+            xcrun simctl spawn "$U" log show --start "$T" --style compact --predicate 'process == "App"' > $K.log || true
+            grep -iE "bannerView|AdMob|배너|광고|<Google>|GAD|hosting|⚡️.*(warn|error|\[log)" $K.log | cut -c1-420 | head -60 | sed "s/^/LOG $K /"
+            xcrun simctl terminate "$U" com.ohsang.play.noisepart || true
+          done
+      - name: 화면
+        if: always()
+        run: |
+          node -e '
+          const sharp = require("sharp"), fs = require("fs");
+          (async () => { const f = fs.readdirSync("shots").sort(), c = await Promise.all(f.map(async (x, i) => ({input:await sharp("shots/" + x).resize(360, 780, {fit:"contain"}).png().toBuffer(), left:i * 370, top:0})));
+            const b = await sharp({create:{width:370 * f.length, height:780, channels:3, background:"#888"}}).composite(c).jpeg({quality:70}).toBuffer();
+            console.log("SHOTS " + f.join(" ")); for (const l of b.toString("base64").match(/.{1,3000}/g)) console.log("IMG " + l); })()'
